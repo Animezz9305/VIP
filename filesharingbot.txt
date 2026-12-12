@@ -1,0 +1,17 @@
+[21-Nov-26 03:59:59 - WARNING] - root - ENCRYPTION_KEY not set; deriving a key from TG_BOT_TOKEN. Set ENCRYPTION_KEY, or saved api keys become unreadable if the bot token changes.
+[24-Nov-26 05:27:01 - WARNING] - core.multishort - [main:protect] shortener gplinks.in failed: ProtectError
+[24-Nov-26 05:27:01 - WARNING] - core.protect - protect link failed: API key expired
+[24-Nov-26 05:27:01 - WARNING] - core.multishort - [main:protect] shortener gplinks.in failed: ProtectError
+[24-Nov-26 05:27:01 - WARNING] - core.protect - protect link failed: the protect api key is not set
+[24-Nov-26 05:27:12 - WARNING] - core.multishort - [main:protect] shortener gplinks.in failed: ProtectError
+[24-Nov-26 05:27:12 - WARNING] - core.protect - protect link failed: API key expired
+[24-Nov-26 05:27:12 - WARNING] - core.multishort - [main:protect] shortener gplinks.in failed: ProtectError
+[24-Nov-26 05:27:12 - WARNING] - core.protect - protect link failed: the protect api key is not set
+[25-Nov-26 04:41:34 - WARNING] - core.multishort - [main:protect] shortener gplinks.in failed: ProtectError
+[25-Nov-26 04:41:34 - WARNING] - core.protect - protect link failed: API key expired
+[25-Nov-26 04:41:34 - WARNING] - core.multishort - [main:protect] shortener gplinks.in failed: ProtectError
+[25-Nov-26 04:41:34 - WARNING] - core.protect - protect link failed: the protect api key is not set
+[25-Nov-26 04:41:46 - WARNING] - core.multishort - [main:protect] shortener gplinks.in failed: ProtectError
+[25-Nov-26 04:41:46 - WARNING] - core.protect - protect link failed: API key expired
+[25-Nov-26 04:41:46 - WARNING] - core.multishort - [main:protect] shortener gplinks.in failed: ProtectError
+[25-Nov-26 04:41:46 - WARNING] - core.protect - protect link failed: the protect api key is not set

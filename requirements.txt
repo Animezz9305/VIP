@@ -1,0 +1,21 @@
+# --- For-Bot-Working --------- #
+# kurigram = maintained Pyrogram fork (same `import pyrogram`), supports coloured buttons (ButtonStyle).
+# Do NOT also install `pyrogram` or `pyrofork` - same module name, they overwrite each other.
+# pyromod is bundled in ./pyromod (the pip package would pull in the old pyrogram).
+kurigram==2.2.28
+TgCrypto
+
+# --- For-Database ------------ #
+pymongo 
+dnspython 
+motor  # Async driver for MongoDB
+
+# --- For-Web-Response ------- #
+aiohttp 
+
+# --- Shortener / Premium ------ #
+cryptography
+qrcode[pil]
+
+# --- .env support ------------- #
+python-dotenv
