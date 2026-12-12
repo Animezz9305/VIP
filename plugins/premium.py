@@ -34,15 +34,16 @@ CLOSE = Btn(sc("✖ close"), callback_data="close")
 
 
 def _colored(text: str, color: str, **kw):
-    """Button with Telegram's blue ("primary") / green ("success") background when this pyrogram build
-    supports it; falls back to a normal button otherwise (nothing breaks on older versions)."""
     try:
         from pyrogram.enums import ButtonStyle
-        style = {"primary": ButtonStyle.PRIMARY, "success": ButtonStyle.SUCCESS}[color]
+        style = {
+            "primary": ButtonStyle.PRIMARY,
+            "success": ButtonStyle.SUCCESS,
+            "danger": ButtonStyle.DANGER
+        }[color]
         return Btn(text, style=style, **kw)
     except Exception:
         return Btn(text, **kw)
-
 
 # ------------------------------------------------------------------ helpers
 async def _is_staff(uid: int) -> bool:
