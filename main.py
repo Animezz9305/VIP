@@ -1,4 +1,9 @@
+import asyncio
 from bot import Bot
 
-Bot().run()
+async def main():
+    app = Bot()
+    await app.start()
+    await asyncio.Event().wait()
 
+asyncio.run(main())
