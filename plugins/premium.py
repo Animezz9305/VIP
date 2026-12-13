@@ -30,7 +30,6 @@ from core.ui import buy_premium_label, esc, fmt_secs, fmt_ts, left, parse_durati
 log = logging.getLogger(__name__)
 PROOF_TTL = 600
 _waiting: Dict[int, dict] = {}                 # user id -> {"idx", "expires"}: sending a payment screenshot
-CLOSE = Btn(sc("✖ close"), callback_data="close")
 
 
 def _colored(text: str, color: str, **kw):
@@ -44,6 +43,9 @@ def _colored(text: str, color: str, **kw):
         return Btn(text, style=style, **kw)
     except Exception:
         return Btn(text, **kw)
+
+CLOSE = _colored(sc("✖ close"), "danger", callback_data="close")    # red button
+
 
 # ------------------------------------------------------------------ helpers
 async def _is_staff(uid: int) -> bool:
@@ -250,9 +252,9 @@ async def _send_qr(client, query, arg: str):
     cap = tpl("<b>💳 premium</b>\n<blockquote>amount: ₹{a}\nvalidity: {d}\nupi id: {u}\nref: <code>{r}</code></blockquote>\n",
               a=plan["price"], d=fmt_secs(plan["secs"]), u=f"<code>{esc(upi)}</code>", r=ref)
     cap += sc("scan with any UPI app, then tap the button below and send the screenshot.")
-    kb = Markup([[Btn(sc("📸 i paid — send proof"), callback_data=f"pm|paid|{idx}")],
-                 [Btn(sc("📞 contact"), url=contact_url(cfg))],
-                 [Btn(sc("‹ back"), callback_data="pm|plans")]])
+    kb = Markup([[_colored(sc("📸 i paid — send proof"), "success", callback_data=f"pm|paid|{idx}")],
+                 [_colored(sc("📞 contact"), "primary", url=contact_url(cfg))],
+                 [_colored(sc("‹ back"), "danger", callback_data="pm|plans")]])
     await query.answer()
     try:
         await query.message.delete()
