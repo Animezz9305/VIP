@@ -43,7 +43,7 @@ JOIN_LINK_TTL = 900
 _waiting: Dict[int, dict] = {}          # user id -> {"pid", "expires"}: sending a payment screenshot
 _COLORS = ["danger", "primary", "success"]
 
-DEFAULT_INTRO = ("<b>Choose Your Course 🎬</b>\n"
+DEFAULT_INTRO = ("<b>Choose Your Course 🎬</b>\n\n"
                  "<b>• Premium course content ka instant access\n• Fast delivery\n"
                  "• Secure UPI payments<b>\n<b>Apna Plan select karo &amp; enjoy!</b>")
 
