@@ -33,6 +33,7 @@ class SidDataBase:
         self.premium_data = self.database['premium_users']
         self.trial_data = self.database['trial_used']
         self.payment_data = self.database['payments']
+        self.subs_data = self.database['category_subs']        # one doc per (user, category)
     
     
     #ABSTRACT FORCE SUB MANAGEMENT
@@ -456,6 +457,33 @@ class SidDataBase:
             {'_id': pid, 'status': {'$in': from_status}},
             {'$set': {'status': to_status, 'updated': time.time()}},
             return_document=ReturnDocument.BEFORE)
+
+    # ------------------------------------------------------------------ CATEGORY SUBSCRIPTIONS (catalog)
+    async def get_sub_expiry(self, user_id: int, cat_id: str) -> Optional[float]:
+        d = await self.subs_data.find_one({'_id': f'{user_id}:{cat_id}'})
+        return d['expiry'] if d and d.get('expiry', 0) > time.time() else None
+
+    async def add_sub(self, user_id: int, cat_id: str, secs: int) -> float:
+        """Extends the running subscription of this category (or starts from now). Returns the new expiry."""
+        base = await self.get_sub_expiry(user_id, cat_id) or time.time()
+        expiry = base + int(secs)
+        await self.subs_data.update_one({'_id': f'{user_id}:{cat_id}'},
+                                        {'$set': {'user_id': user_id, 'cat_id': cat_id, 'expiry': expiry}}, upsert=True)
+        return expiry
+
+    async def user_subs(self, user_id: int) -> list:
+        docs = await self.subs_data.find({'user_id': user_id, 'expiry': {'$gt': time.time()}}).to_list(length=None)
+        return [(d['cat_id'], d['expiry']) for d in docs]
+
+    async def pop_expired_subs(self) -> list:
+        """Removes and returns every expired subscription as (user_id, cat_id)."""
+        docs = await self.subs_data.find({'expiry': {'$lte': time.time()}}).to_list(length=200)
+        for d in docs:
+            await self.subs_data.delete_one({'_id': d['_id'], 'expiry': d['expiry']})
+        return [(d['user_id'], d['cat_id']) for d in docs]
+
+    async def set_payment_status(self, pid: str, status: str, **extra):
+        await self.payment_data.update_one({'_id': pid}, {'$set': {'status': status, 'updated': time.time(), **extra}})
 
 
 kingdb = SidDataBase(DB_URI, DB_NAME)
