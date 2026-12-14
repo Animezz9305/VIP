@@ -60,7 +60,17 @@ async def start_command(client: Client, message: Message):
 
         await deliver_files(client, message, base64_string)
 
-    else:   
+    else:
+        from plugins.catalog import catalog_view
+        view = await catalog_view()
+        if view:                                           # categories exist -> course catalog is the home screen
+            try:
+                await message.reply_photo(photo=view[2], caption=view[0], reply_markup=view[1])
+            except Exception:
+                await message.reply(view[0], reply_markup=view[1])
+            try: await message.delete()
+            except: pass
+            return
         reply_markup = InlineKeyboardMarkup(
     [
         [
