@@ -44,8 +44,8 @@ _waiting: Dict[int, dict] = {}          # user id -> {"pid", "expires"}: sending
 _COLORS = ["danger", "primary", "success"]
 
 DEFAULT_INTRO = ("<b>Choose Your Course 🎬</b>\n\n"
-                 "<b><blockquote>• Premium course content ka instant access\n• Fast delivery\n"
-                 "• Secure UPI payments<blockquote><b>\n\n<b>Apna Plan select karo &amp; enjoy!</b>")
+                 "<b><blockquote expandable>• Premium course content ka instant access\n• Fast delivery\n"
+                 "• Secure UPI payments<blockquote></b>\n\n<b>Apna Plan select karo &amp; enjoy!</b>")
 
 
 # ------------------------------------------------------------------ helpers
