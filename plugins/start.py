@@ -234,6 +234,18 @@ async def deliver_files(client: Client, message: Message, base64_string: str):
         if not messages:
             return await message.reply("<b>❌ Nᴏ ғɪʟᴇs ғᴏᴜɴᴅ (ᴍᴇssᴀɢᴇs ᴅᴇʟᴇᴛᴇᴅ ᴏʀ ʙᴏᴛ ɪs ɴᴏᴛ ᴀᴅᴍɪɴ ɪɴ ᴛʜᴀᴛ DB ᴄʜᴀɴɴᴇʟ).</b>")
         await count_open(id)                               # feeds the daily free limit + the "Batch opens" stat
+        try:                                               # 🔥 『 TUMHARA PRIVATE DROP 』 🥵 — N, before the files
+            from core.vipview import drop_header
+            if id == OWNER_ID or await kingdb.admin_exist(id): role = "admin"
+            elif await kingdb.is_premium(id): role = "vip"
+            else: role = "free"
+            limit = await kingdb.get_free_limit() if role == "free" else 0
+            used = await kingdb.free_used_today(id) if limit else 0
+            head = await client.send_message(id, drop_header(await kingdb.get_cfg(), len(messages), role, DEL_TIMER if AUTO_DEL else 0,
+                                                             PROTECT_MODE, used, limit), protect_content=PROTECT_MODE)
+            if AUTO_DEL: asyncio.create_task(delete_message(head, DEL_TIMER))
+        except Exception as e:
+            print(f"[deliver_files] drop header failed: {e}")
         for idx, msg in enumerate(messages):
             if bool(CUSTOM_CAPTION) & bool(msg.document):
                 caption = CUSTOM_CAPTION.format(previouscaption = "" if not msg.caption else msg.caption.html, filename = msg.document.file_name)
@@ -271,8 +283,7 @@ async def deliver_files(client: Client, message: Message, base64_string: str):
                 print(f"[deliver_files] copy failed msg={msg.id}: {e}")
                 continue
                         
-        if AUTO_DEL and last_message:
-                asyncio.create_task(auto_del_notification(client.username, last_message, DEL_TIMER, base64_string))
+        # the old "Due to Copyright issues… files will be deleted" notice is gone: the drop header already says it
 
 
 ##===================================================================================================================##
