@@ -51,6 +51,37 @@ def vip_access_text(packs, cfg, vip_user: bool = False) -> str:
     return head + f"<b>{emo(cfg, 'eyes')} {sc(FOOTER)}</b>"
 
 
+def _span(secs: int) -> str:
+    """600 -> '10 min', 45 -> '45 sec', 7200 -> '2 hr'."""
+    secs = int(secs)
+    if secs < 60:
+        return f"{secs} sec"
+    if secs < 3600:
+        return f"{round(secs / 60)} min"
+    return f"{round(secs / 3600)} hr"
+
+
+def drop_header(cfg: dict, count: int, role: str = "free", del_secs: int = 0, protect: bool = False,
+                used: int = 0, limit: int = 0) -> str:
+    """Sent before the files of a link:  🔥 『 TUMHARA PRIVATE DROP 』 🥵 — 1  + quote (disappears / no forward) + who-is-viewing line.
+    del_secs = auto-delete time (0 = off), protect = forwarding / saving blocked, role = free / vip / admin."""
+    lines = []
+    if del_secs:
+        lines.append(f"{emo(cfg, 'sand')} {_span(del_secs)} mein gayab ho jayega, jaldi dekho~")
+    if protect:
+        lines.append(f"{emo(cfg, 'shh')} forward ya save nahi hoga — sirf tumhari aankhon ke liye")
+    out = f"{emo(cfg, 'hot')} <b>『 {sc('tumhara private drop')} 』</b> {emo(cfg, 'face')} — {count}"
+    if lines:
+        out += f"\n<blockquote>{sc(chr(10).join(lines))}</blockquote>"
+    if role == "admin":
+        out += f"\n{emo(cfg, 'crown')} {sc('admin view — count nahi hoga')}"
+    elif role == "vip":
+        out += f"\n{emo(cfg, 'crown')} {sc('vip — na limit, na wait')}"
+    elif limit:
+        out += f"\n🆓 {sc('aaj ke free peeks:')} {min(used, limit)}/{limit}"
+    return out
+
+
 def fmt_date(ts: float) -> str:
     """16 Dec 2026, 02:12 PM"""
     return datetime.fromtimestamp(ts, IST).strftime("%d %b %Y, %I:%M %p")
