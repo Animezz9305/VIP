@@ -6,6 +6,8 @@ import motor.motor_asyncio
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from config import DB_URI, DB_NAME, DEFAULT_VERIFY_TIME
+from core.packs import normalize_plans
+from core.stats import day_range
 
 class SidDataBase:
 
@@ -34,6 +36,8 @@ class SidDataBase:
         self.trial_data = self.database['trial_used']
         self.payment_data = self.database['payments']
         self.subs_data = self.database['category_subs']        # one doc per (user, category)
+        self.batches_data = self.database['batches']           # every batch made from the admin panel / /batch
+        self.opens_data = self.database['link_opens']          # one doc per delivered link (free-limit + stats)
     
     
     #ABSTRACT FORCE SUB MANAGEMENT
@@ -169,8 +173,13 @@ class SidDataBase:
         return bool(found)
     
     async def add_user(self, user_id: int):
-        await self.user_data.insert_one({'_id': user_id})
+        now = time.time()
+        await self.user_data.insert_one({'_id': user_id, 'joined': now, 'seen': now})
         return
+
+    async def touch_user(self, user_id: int):
+        """Marks the user as active now (used by the 'Active today' stat)."""
+        await self.user_data.update_one({'_id': user_id}, {'$set': {'seen': time.time()}})
     
     async def full_userbase(self):
         user_docs = await self.user_data.find().to_list(length=None)
@@ -450,12 +459,12 @@ class SidDataBase:
     async def get_payment(self, pid: str) -> Optional[dict]:
         return await self.payment_data.find_one({'_id': pid})
 
-    async def move_payment(self, pid: str, from_status: list, to_status: str) -> Optional[dict]:
+    async def move_payment(self, pid: str, from_status: list, to_status: str, **extra) -> Optional[dict]:
         """Atomic status change. Returns the payment as it was, or None when it was not in one of from_status
         (so an approval can never be applied twice)."""
         return await self.payment_data.find_one_and_update(
             {'_id': pid, 'status': {'$in': from_status}},
-            {'$set': {'status': to_status, 'updated': time.time()}},
+            {'$set': {'status': to_status, 'updated': time.time(), **extra}},
             return_document=ReturnDocument.BEFORE)
 
     # ------------------------------------------------------------------ CATEGORY SUBSCRIPTIONS (catalog)
@@ -484,6 +493,146 @@ class SidDataBase:
 
     async def set_payment_status(self, pid: str, status: str, **extra):
         await self.payment_data.update_one({'_id': pid}, {'$set': {'status': status, 'updated': time.time(), **extra}})
+
+    # ------------------------------------------------------------------ VIP PACKS (cfg["plans"] with stable ids)
+    async def get_packs(self) -> list:
+        cfg = await self.get_cfg()
+        plans, seq, changed = normalize_plans(list(cfg.get('plans') or []), int(cfg.get('plan_seq') or 0))
+        if changed:
+            await self.set_cfg(plans=plans, plan_seq=seq)
+        return plans
+
+    async def save_packs(self, packs: list):
+        await self.set_cfg(plans=packs)
+
+    async def add_pack(self, secs: int, price) -> dict:
+        cfg = await self.get_cfg()
+        plans, seq, _ = normalize_plans(list(cfg.get('plans') or []), int(cfg.get('plan_seq') or 0))
+        seq += 1
+        pack = {'secs': int(secs), 'price': price, 'id': seq, 'featured': False}
+        plans.append(pack)
+        await self.set_cfg(plans=plans, plan_seq=seq)
+        return pack
+
+    async def remove_pack(self, pack_id: int) -> bool:
+        plans = await self.get_packs()
+        keep = [p for p in plans if p['id'] != int(pack_id)]
+        if len(keep) == len(plans):
+            return False
+        await self.save_packs(keep)
+        return True
+
+    async def toggle_feature(self, pack_id: int) -> bool:
+        """Only one pack is featured (shown first as 'Best value'). Returns the new state of that pack."""
+        plans = await self.get_packs()
+        target = next((p for p in plans if p['id'] == int(pack_id)), None)
+        if target is None:
+            return False
+        was = bool(target.get('featured'))
+        for p in plans:
+            p['featured'] = False
+        target['featured'] = not was
+        await self.save_packs(plans)
+        return not was
+
+    async def pack_sold(self) -> dict:
+        """{(price, secs): approved payments}"""
+        rows = await self.payment_data.aggregate([
+            {'$match': {'status': 'approved'}},
+            {'$group': {'_id': {'a': '$amount', 's': '$secs'}, 'n': {'$sum': 1}}}]).to_list(length=None)
+        return {(float(r['_id']['a']), int(r['_id']['s'])): r['n'] for r in rows}
+
+    # ------------------------------------------------------------------ FREE PEEKS (daily limit) + LINK OPENS
+    async def log_open(self, user_id: int, free: bool):
+        await self.opens_data.insert_one({'uid': user_id, 'ts': time.time(), 'free': bool(free)})
+
+    async def free_used_today(self, user_id: int) -> int:
+        start, end = day_range(0)
+        return await self.opens_data.count_documents({'uid': user_id, 'free': True, 'ts': {'$gte': start, '$lt': end}})
+
+    async def get_free_limit(self) -> int:
+        v = (await self.get_cfg()).get('free_limit')
+        return 1 if v is None else int(v)                      # 0 = unlimited
+
+    # ------------------------------------------------------------------ BATCHES
+    async def add_batch(self, doc: dict):
+        doc['created'] = time.time()
+        await self.batches_data.insert_one(doc)
+
+    async def list_batches(self, limit: int = 10) -> list:
+        return await self.batches_data.find().sort('created', -1).to_list(length=limit)
+
+    async def count_batches(self) -> int:
+        return await self.batches_data.count_documents({})
+
+    # ------------------------------------------------------------------ STATS
+    async def payment_summary(self, start: float, end: float) -> dict:
+        paid = {'status': 'approved', 'updated': {'$gte': start, '$lt': end}}
+        agg = await self.payment_data.aggregate([
+            {'$match': paid}, {'$group': {'_id': None, 'amount': {'$sum': '$amount'}, 'n': {'$sum': 1},
+                                          'buyers': {'$addToSet': '$user_id'}}}]).to_list(length=1)
+        a = agg[0] if agg else {'amount': 0, 'n': 0, 'buyers': []}
+        top = await self.payment_data.aggregate([
+            {'$match': paid}, {'$group': {'_id': {'a': '$amount', 's': '$secs'}, 'n': {'$sum': 1}}},
+            {'$sort': {'n': -1}}, {'$limit': 1}]).to_list(length=1)
+        return {'amount': a['amount'], 'count': a['n'], 'buyers': len(a['buyers']),
+                'orders': await self.payment_data.count_documents({'created': {'$gte': start, '$lt': end}}),
+                'top': (top[0]['_id']['a'], top[0]['_id']['s'], top[0]['n']) if top else None}
+
+    async def day_summary(self, start: float, end: float) -> dict:
+        s = await self.payment_summary(start, end)
+        s['new_users'] = await self.user_data.count_documents({'joined': {'$gte': start, '$lt': end}})
+        s['active'] = await self.user_data.count_documents({'seen': {'$gte': start, '$lt': end}})
+        s['opens'] = await self.opens_data.count_documents({'ts': {'$gte': start, '$lt': end}})
+        return s
+
+    async def user_counts(self) -> dict:
+        now = time.time()
+        return {'total': await self.user_data.count_documents({}),
+                'premium': await self.premium_data.count_documents({'expiry': {'$gt': now}}),
+                'expired': await self.premium_data.count_documents({'expiry': {'$lte': now}}),
+                'active': await self.user_data.count_documents({'seen': {'$gte': day_range(0)[0]}}),
+                'banned': await self.banned_user_data.count_documents({})}
+
+    async def pending_orders(self) -> int:
+        now = time.time()
+        return await self.payment_data.count_documents(
+            {'$or': [{'status': 'pending'}, {'status': 'created', 'expires': {'$gt': now}}]})
+
+    async def user_orders(self, user_id: int, limit: int = 5) -> list:
+        return await self.payment_data.find({'user_id': user_id}).sort('created', -1).to_list(length=limit)
+
+    async def get_user_doc(self, user_id: int) -> Optional[dict]:
+        return await self.user_data.find_one({'_id': user_id})
+
+    # ------------------------------------------------------------------ AUDIENCES (broadcast)
+    async def audience_ids(self, kind: str) -> list:
+        """kind: all | free | premium | expired. Banned users are never included."""
+        now = time.time()
+        banned = set(await self.get_ban_users())
+        prem = {d['_id'] for d in await self.premium_data.find({'expiry': {'$gt': now}}, {'_id': 1}).to_list(length=None)}
+        if kind == 'premium':
+            ids = prem
+        elif kind == 'expired':
+            ids = {d['_id'] for d in await self.premium_data.find({'expiry': {'$lte': now}}, {'_id': 1}).to_list(length=None)} - prem
+        else:
+            everyone = {d['_id'] for d in await self.user_data.find({}, {'_id': 1}).to_list(length=None)}
+            ids = everyone - prem if kind == 'free' else everyone
+        return sorted(ids - banned)
+
+    async def ensure_indexes(self):
+        try:
+            await self.opens_data.create_index([('uid', 1), ('ts', -1)])
+            await self.opens_data.create_index('ts')
+            await self.payment_data.create_index([('status', 1), ('updated', -1)])
+            await self.payment_data.create_index('user_id')
+            await self.payment_data.create_index('created')
+            await self.user_data.create_index('seen')
+            await self.user_data.create_index('joined')
+            await self.premium_data.create_index('expiry')
+            await self.batches_data.create_index('created')
+        except Exception:
+            pass
 
 
 kingdb = SidDataBase(DB_URI, DB_NAME)
