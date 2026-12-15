@@ -71,13 +71,14 @@ def time_left(secs: float) -> str:
     return f"{max(m, 1)}m"
 
 
-def vip_active_text(cfg: dict, expiry: float, now: float) -> str:
+def vip_active_text(cfg: dict, expiry: float, now: float, start: bool = False) -> str:
     """/myplan (and /start) of a VIP user:  『 VIP ACTIVE HAI 』 + the quoted VALID TILL / TIME BACHA block."""
     quote = (f"{emo(cfg, 'clock')} {sc('valid till:')} {fmt_date(expiry)}\n"
              f"{emo(cfg, 'sand')} {sc('time bacha:')} {time_left(expiry - now)}")
     return (f"{emo(cfg, 'crown')} <b>『 {sc('vip active hai')} 』</b> {emo(cfg, 'face')}\n"
             f"<blockquote>{quote}</blockquote>\n"
-            f"{emo(cfg, 'kiss')} {sc('maze karo, jaan~')}")
+            + (f"{sc('ab links kholo — na limit, na wait')} {emo(cfg, 'hot')}" if start
+               else f"{emo(cfg, 'kiss')} {sc('maze karo, jaan~')}"))
 
 
 def already_vip_line(cfg: dict, expiry: float) -> str:
@@ -97,8 +98,8 @@ def free_plan_text(packs, cfg, left: int, limit: int, reset_secs: float = None) 
     if limit and left > 0:
         lines = [sc("aaj ke free peeks:") + f" {left}/{limit} " + sc("bache hain")]
     else:
-        lines = [sc("aaj ke free peeks khatam")]
-    if limit and reset_secs is not None:
+        lines = [f"{emo(cfg, 'stop')} {sc('aaj ke free peeks khatam')}"]
+    if limit and left > 0 and reset_secs is not None:
         lines.append(f"{emo(cfg, 'sand')} {sc('naye peeks:')} {time_left(reset_secs)} {sc('baad (12:00 am)')}")
     lines.append(sc("vip lo aur dekhte raho~"))
     out = f"<b>『 {sc('free plan')} 』</b> {emo(cfg, 'cry')}\n<blockquote>" + "\n".join(lines) + "</blockquote>\n\n"

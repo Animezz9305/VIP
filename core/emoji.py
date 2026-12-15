@@ -13,6 +13,11 @@ SLOTS = {
     "money": "💸",
     "lock": "🔒",
     "bolt": "⚡",
+    "face": "🥵",
+    "kiss": "💋",
+    "clock": "⏰",
+    "sand": "⏳",
+    "stop": "🛑",
 }
 
 
