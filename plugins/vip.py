@@ -34,7 +34,7 @@ from config import OWNER_ID
 from core.packs import display_order, find_pack, money, new_order_id, pack_text
 from core.premium import contact_url, make_upi_qr
 from core.ui import esc, fmt_ts, left, sc
-from core.vipview import (expired_text, free_over_text, free_plan_text, order_text, paid_text, staff_payment_text,
+from core.vipview import (already_vip_line, free_status_line, seconds_to_reset, vip_active_text, expired_text, free_over_text, free_plan_text, order_text, paid_text, staff_payment_text,
                           vip_access_text, welcome_text)
 from core.emoji import emo
 from database.database import kingdb
@@ -104,8 +104,7 @@ async def home_view(uid: int):
         return None
     exp = await kingdb.get_premium_expiry(uid)
     if exp:
-        text = (f"<b>『 {sc('vip active')} 』</b> {emo(cfg, 'crown')}\n<blockquote>{sc('left:')} {left(exp)}\n"
-                f"{sc('valid till:')} {fmt_ts(exp)}</blockquote>\n{sc('ab links kholo — na limit, na wait')} {emo(cfg, 'hot')}")
+        text = vip_active_text(cfg, exp, time.time())
         return text, Markup([[pm._colored(sc("💎 extend vip"), "primary", callback_data="buy_prem")]])
     left_n, limit = await _free_left(uid)
     if left_n is None:
@@ -131,9 +130,14 @@ async def plans_view(uid: int):
         text = "<b>" + sc("premium abhi sale par nahi hai. admin se contact karo.") + "</b>"
         extra = [[Btn(sc("📞 contact"), url=contact_url(cfg))]]
         return text, Markup(extra)
-    text = vip_access_text(packs, cfg)
+    text = vip_access_text(packs, cfg, vip_user=bool(exp))
     if exp:
-        text = f"<blockquote>{sc('your vip:')} {left(exp)} {sc('left')} · {fmt_ts(exp)}</blockquote>\n" + text
+        text = already_vip_line(cfg, exp) + "\n\n" + text
+    else:                                                  # free user: tell how many free peeks are left
+        left_n, limit = await _free_left(uid)
+        line = free_status_line(left_n or 0, limit)
+        if line:
+            text = line + "\n\n" + text
     rows = []
     trial = int(cfg.get("trial_secs") or 0)
     if trial and not exp and not await kingdb.trial_used(uid):
@@ -149,12 +153,15 @@ async def plans_view(uid: int):
 
 
 async def myplan_view(uid: int):
-    """/myplan for a free user: FREE PLAN screen + packs. None for a premium user (the old screen is used)."""
+    """/myplan: VIP ACTIVE HAI screen for a VIP user, FREE PLAN screen + packs for a free user. None = no packs set."""
     cfg, packs = await kingdb.get_cfg(), await kingdb.get_packs()
-    if not packs or await kingdb.get_premium_expiry(uid):
+    if not packs:
         return None
+    exp = await kingdb.get_premium_expiry(uid)
+    if exp:
+        return vip_active_text(cfg, exp, time.time()), None
     left_n, limit = await _free_left(uid)
-    return free_plan_text(packs, cfg, left_n or 0, limit), packs_markup(packs)
+    return free_plan_text(packs, cfg, left_n or 0, limit, seconds_to_reset(time.time())), packs_markup(packs)
 
 
 async def home_for(client, message) -> bool:
