@@ -4,6 +4,7 @@ from plugins import web_server
 import asyncio
 import pyromod.listen
 import core.compat  # noqa: F401  (must load before the plugins)
+from core.dbrouter import CUR_CLIENT
 from pyrogram import Client
 from pyrogram.enums import ParseMode
 import sys
@@ -13,16 +14,18 @@ from pyrogram.types import InlineKeyboardButton
 from config import API_HASH, APP_ID, LOGGER, TG_BOT_TOKEN, TG_BOT_WORKERS, CHANNEL_ID, CHANNEL_IDS, PORT, OWNER_ID
 
 class Bot(Client):
-    def __init__(self):
+    def __init__(self, token=None, name="Bot", is_clone=False):
+        self.is_clone = is_clone                           # clone bots (made with /clone) share this process, not the database
         super().__init__(
-            name="Bot",
+            name=name,
             api_hash=API_HASH,
             api_id=APP_ID,
             plugins={
                 "root": "plugins"
             },
             workers=TG_BOT_WORKERS,
-            bot_token=TG_BOT_TOKEN
+            bot_token=token or TG_BOT_TOKEN,
+            **({"in_memory": True} if is_clone else {})
         )
         self.LOGGER = LOGGER
 
@@ -46,6 +49,8 @@ class Bot(Client):
         if CHANNEL_ID not in found:
             if startup:
                 self.LOGGER(__name__).warning(f"Make Sure bot is Admin in DB Channel and have proper Permissions, So Double check the CHANNEL_ID Value, Current Value {CHANNEL_ID}")
+                if self.is_clone:
+                    raise RuntimeError("clone bot is not admin in the DB channel")
                 self.LOGGER(__name__).info('Bot Stopped..')
                 sys.exit()
             if getattr(self, "db_channel", None):
@@ -55,6 +60,7 @@ class Bot(Client):
         self.LOGGER(__name__).info(f"DB Channels loaded: {list(self.db_channels)} | Main: {CHANNEL_ID}")
 
     async def start(self):
+        CUR_CLIENT.set(self)                               # before the dispatcher starts, so every handler task inherits it
         await super().start()
         bot_info = await self.get_me()
         self.name = bot_info.first_name
@@ -76,6 +82,8 @@ class Bot(Client):
         except Exception as e:
             self.LOGGER(__name__).warning(e)
             self.LOGGER(__name__).warning(f"Bot must be Admin (post permission) in the primary DB Channel {self.db_channel.id}")
+            if self.is_clone:
+                raise RuntimeError("clone bot cannot post in the DB channel")
             self.LOGGER(__name__).info('Bot Stopped..')
             sys.exit()
 
@@ -84,11 +92,12 @@ class Bot(Client):
         self.LOGGER(__name__).info(f"Aᴅᴠᴀɴᴄᴇ Fɪʟᴇ-Sʜᴀʀɪɴɢ ʙᴏᴛV3 Mᴀᴅᴇ Bʏ ➪ [Tᴇʟᴇɢʀᴀᴍ Usᴇʀɴᴀᴍᴇ]")
         self.LOGGER(__name__).info(f"{self.name} Bot Running..!")
         self.LOGGER(__name__).info(f"OPERATION SUCCESSFULL ✅")
-        #web-response
-        app = web.AppRunner(await web_server(self))
-        await app.setup()
-        bind_address = "0.0.0.0"
-        await web.TCPSite(app, bind_address, PORT).start()
+        #web-response (only the main bot: one port, one payment webhook)
+        if not self.is_clone:
+            app = web.AppRunner(await web_server(self))
+            await app.setup()
+            bind_address = "0.0.0.0"
+            await web.TCPSite(app, bind_address, PORT).start()
 
         await kingdb.ensure_indexes()
         from core.botmenu import set_menus
@@ -96,8 +105,9 @@ class Bot(Client):
         from plugins.catalog import expiry_loop
         self._expiry_task = asyncio.create_task(expiry_loop(self))
 
-        try: await self.send_message(OWNER_ID, text = f"<b><blockquote>🤖 Bᴏᴛ Rᴇsᴛᴀʀᴛᴇᴅ ♻️</blockquote></b>")
-        except: pass
+        if not self.is_clone:
+            try: await self.send_message(OWNER_ID, text = f"<b><blockquote>🤖 Bᴏᴛ Rᴇsᴛᴀʀᴛᴇᴅ ♻️</blockquote></b>")
+            except: pass
 
 
     async def update_chat_ids(self):
