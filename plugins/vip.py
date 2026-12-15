@@ -104,7 +104,7 @@ async def home_view(uid: int):
         return None
     exp = await kingdb.get_premium_expiry(uid)
     if exp:
-        text = vip_active_text(cfg, exp, time.time())
+        text = vip_active_text(cfg, exp, time.time(), start=True)
         return text, Markup([[pm._colored(sc("💎 extend vip"), "primary", callback_data="buy_prem")]])
     left_n, limit = await _free_left(uid)
     if left_n is None:
@@ -159,7 +159,8 @@ async def myplan_view(uid: int):
         return None
     exp = await kingdb.get_premium_expiry(uid)
     if exp:
-        return vip_active_text(cfg, exp, time.time()), None
+        kb = Markup([[pm._colored(sc("💎 extend"), "primary", callback_data="buy_prem")], [pm.CLOSE]])
+        return vip_active_text(cfg, exp, time.time(), start=True), kb
     left_n, limit = await _free_left(uid)
     return free_plan_text(packs, cfg, left_n or 0, limit, seconds_to_reset(time.time())), packs_markup(packs)
 
