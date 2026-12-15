@@ -112,7 +112,7 @@ async def home_view(uid: int):
     elif left_n == 0:
         text = free_over_text(packs, cfg)
     else:
-        text = welcome_text(packs, cfg, left_n, limit)
+        text = vip_access_text(packs, cfg)                  # free user with peeks left: same VIP ACCESS screen
     return text, packs_markup(packs)
 
 
