@@ -218,14 +218,24 @@ class SidDataBase:
         found = await self.admins_data.find_one({'_id': admin_id})
         return bool(found)
         
+    @staticmethod
+    def _menu(admin_id: int, is_admin: bool):
+        try:
+            from core.botmenu import schedule_admin_menu
+            schedule_admin_menu(admin_id, is_admin)
+        except Exception:
+            pass
+
     async def add_admin(self, admin_id: int):
         if not await self.admin_exist(admin_id):
             await self.admins_data.insert_one({'_id': admin_id})
+            self._menu(admin_id, True)                         # admin's "/" menu
             return
     
     async def del_admin(self, admin_id: int):
         if await self.admin_exist(admin_id):
             await self.admins_data.delete_one({'_id': admin_id})
+            self._menu(admin_id, False)
             return
     
     async def get_all_admins(self):
