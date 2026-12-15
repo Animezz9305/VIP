@@ -13,10 +13,10 @@ FOOTER = "APNA VIP PASS CHUNO, JAAN ↓"
 
 
 def pack_lines(packs: List[dict], cfg: dict) -> str:
-    """👑₹15 – 1 Day  (one line per pack, cheapest first)."""
+    """👑 ₹15 – 1 Day in bold (one line per pack, cheapest first)."""
     crown = emo(cfg, "crown")
     rows = sorted(packs, key=lambda p: (float(p["price"]), p["secs"]))
-    return "\n".join(f"{crown}{pack_text(p)}" for p in rows)
+    return "\n".join(f"{crown}<b>{pack_text(p)}</b>" for p in rows)
 
 
 def _screen(head: str, head_emoji: str, quote: str, packs: List[dict], cfg: dict) -> str:
@@ -42,12 +42,10 @@ def welcome_text(packs, cfg, left: int, limit: int) -> str:
 def vip_access_text(packs, cfg, vip_user: bool = False) -> str:
     quote = (f"{emo(cfg, 'hot')} unlimited peeks, har ek drop\n{emo(cfg, 'lock')} sirf vip wale exclusive drops\n"
              f"{emo(cfg, 'bolt')} payment ke turant baad unlock")
-    if vip_user:                                   # already VIP: 👑 『 VIP ACCESS 』 🥵 · everyone else: 『 VIP ACCESS 』 👑
-        title = f"{emo(cfg, 'crown')} <b>『 {sc('vip access')} 』</b> {emo(cfg, 'face')}"
-    else:
-        title = f"<b>『 {sc('vip access')} 』</b> {emo(cfg, 'crown')}"
+    title = f"{emo(cfg, 'crown')} <b>『 {sc('vip access')} 』</b> {emo(cfg, 'face')}"
     head = f"{title}\n<blockquote>{sc(quote)}</blockquote>\n"
-    head += f"{sc('ek baar vip lo, phir dekhte hi reh jaoge~')}\n\n"
+    smirk = "" if vip_user else f"{emo(cfg, 'smirk')} "          # free users get the 😏 before the pitch line
+    head += f"{smirk}{sc('ek baar vip lo, phir dekhte hi reh jaoge~')}\n\n"
     if packs:
         head += pack_lines(packs, cfg) + "\n\n"
     return head + f"<b>{emo(cfg, 'eyes')} {sc(FOOTER)}</b>"

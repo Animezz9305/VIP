@@ -22,6 +22,7 @@ SLOTS = {
     "wink": "😉",
     "plead": "🥺",
     "no": "🚫",
+    "smirk": "😏",
 }
 
 
