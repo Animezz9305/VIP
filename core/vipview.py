@@ -64,7 +64,7 @@ def order_text(cfg: dict, pack: dict, order_id: str, contact_url: str, ttl_min: 
     out += sc("❶ kisi bhi upi app se ye qr scan karo\n"
               f"❷ exactly {amt} pay karo — amount mat badalna\n"
               f"❸ vip seconds mein unlock, phir sab tumhara {emo(cfg, 'hot')}") + "\n\n"
-    out += sc("📲 same phone? neeche save qr dabao → upi app me scan → gallery se qr chuno\n"
+    out += sc("📲 same phone? uper save qr dabao → upi app me scan → gallery se qr chuno\n"
               f"⏳ ye qr sirf {ttl_min} minute valid hai, jaldi karo~") + "\n"
     handle = support_handle(contact_url)
     if handle:
