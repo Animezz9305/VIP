@@ -10,9 +10,9 @@ import asyncio
 import logging
 
 from config import OWNER_ID
+from core.dbrouter import CUR_CLIENT
 
 log = logging.getLogger(__name__)
-CLIENT = None                         # set by set_menus(); used to refresh one admin's menu later
 
 USER_COMMANDS = [
     ("start", "Private club mein aao 🔞"),
@@ -22,12 +22,17 @@ USER_COMMANDS = [
 ADMIN_COMMANDS = [
     ("start", "Admin panel"),
     ("batch", "New batch"),
+    ("swap", "Links ko clone bot ke links banao"),
     ("cmd", "Saari admin commands"),
 ]
 OWNER_COMMANDS = [
     ("start", "Admin panel"),
     ("batch", "New batch"),
     ("user", "User ka view dekho"),
+    ("swap", "Links ko clone bot ke links banao"),
+    ("setusername", "Clone bot ka username set karo"),
+    ("clone", "Naya clone bot banao"),
+    ("clones", "Clone bots dekho / band karo"),
     ("cmd", "Saari admin commands"),
 ]
 
@@ -79,6 +84,7 @@ async def set_description(client):
 
 def schedule_description():
     """Contact was changed in the settings: update the description at once."""
+    CLIENT = CUR_CLIENT.get()
     if CLIENT is None:
         return
     try:
@@ -89,8 +95,6 @@ def schedule_description():
 
 async def set_menus(client):
     """Called once at start: default menu for everyone + owner menu + every admin's menu."""
-    global CLIENT
-    CLIENT = client
     await set_description(client)
     from database.database import kingdb
     from pyrogram.types import BotCommandScopeAllPrivateChats
@@ -106,6 +110,7 @@ async def set_menus(client):
 
 async def refresh_admin(admin_id: int, is_admin: bool):
     """One admin was added (is_admin=True) or removed: give / take away the admin menu."""
+    CLIENT = CUR_CLIENT.get()
     if CLIENT is None or admin_id == OWNER_ID:
         return
     if is_admin:
