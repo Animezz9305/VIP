@@ -91,6 +91,8 @@ class Bot(Client):
         await web.TCPSite(app, bind_address, PORT).start()
 
         await kingdb.ensure_indexes()
+        from core.botmenu import set_menus
+        await set_menus(self)                              # "/" menu: users / owner / admins
         from plugins.catalog import expiry_loop
         self._expiry_task = asyncio.create_task(expiry_loop(self))
 
