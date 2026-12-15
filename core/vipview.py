@@ -2,11 +2,12 @@
 
 Style = the demo bot: 『 HEADER 』 line, a quoted block, the pack list, a footer line.
 """
+from datetime import datetime
 from typing import List
 
 from core.emoji import emo
 from core.packs import display_order, money, pack_duration, pack_text, support_handle
-from core.ui import esc, sc
+from core.ui import IST, esc, sc
 
 FOOTER = "APNA VIP PASS CHUNO, JAAN ↓"
 
@@ -38,22 +39,80 @@ def welcome_text(packs, cfg, left: int, limit: int) -> str:
                    f"aaj ke free peeks: {left}/{limit} bache hain\nlink kholo aur dekho. vip lo to na limit, na wait {hot}", packs, cfg)
 
 
-def vip_access_text(packs, cfg) -> str:
+def vip_access_text(packs, cfg, vip_user: bool = False) -> str:
     quote = (f"{emo(cfg, 'hot')} unlimited peeks, har ek drop\n{emo(cfg, 'lock')} sirf vip wale exclusive drops\n"
              f"{emo(cfg, 'bolt')} payment ke turant baad unlock")
-    head = f"<b>『 {sc('vip access')} 』</b> {emo(cfg, 'crown')}\n<blockquote>{sc(quote)}</blockquote>\n"
+    if vip_user:                                   # already VIP: 👑 『 VIP ACCESS 』 🥵 · everyone else: 『 VIP ACCESS 』 👑
+        title = f"{emo(cfg, 'crown')} <b>『 {sc('vip access')} 』</b> {emo(cfg, 'face')}"
+    else:
+        title = f"<b>『 {sc('vip access')} 』</b> {emo(cfg, 'crown')}"
+    head = f"{title}\n<blockquote>{sc(quote)}</blockquote>\n"
     head += f"{sc('ek baar vip lo, phir dekhte hi reh jaoge~')}\n\n"
     if packs:
         head += pack_lines(packs, cfg) + "\n\n"
     return head + f"<b>{emo(cfg, 'eyes')} {sc(FOOTER)}</b>"
 
 
-def free_plan_text(packs, cfg, left: int, limit: int) -> str:
+def fmt_date(ts: float) -> str:
+    """16 Dec 2026, 02:12 PM"""
+    return datetime.fromtimestamp(ts, IST).strftime("%d %b %Y, %I:%M %p")
+
+
+def time_left(secs: float) -> str:
+    """86160 -> '23h 56m' · 200000 -> '2d 7h' · 600 -> '10m'"""
+    secs = max(int(secs), 0)
+    d, rem = divmod(secs, 86400)
+    h, rem = divmod(rem, 3600)
+    m = rem // 60
+    if d:
+        return f"{d}d {h}h"
+    if h:
+        return f"{h}h {m}m"
+    return f"{max(m, 1)}m"
+
+
+def vip_active_text(cfg: dict, expiry: float, now: float) -> str:
+    """/myplan (and /start) of a VIP user:  『 VIP ACTIVE HAI 』 + the quoted VALID TILL / TIME BACHA block."""
+    quote = (f"{emo(cfg, 'clock')} {sc('valid till:')} {fmt_date(expiry)}\n"
+             f"{emo(cfg, 'sand')} {sc('time bacha:')} {time_left(expiry - now)}")
+    return (f"{emo(cfg, 'crown')} <b>『 {sc('vip active hai')} 』</b> {emo(cfg, 'face')}\n"
+            f"<blockquote>{quote}</blockquote>\n"
+            f"{emo(cfg, 'kiss')} {sc('maze karo, jaan~')}")
+
+
+def already_vip_line(cfg: dict, expiry: float) -> str:
+    """First line of /premium when the user is already VIP."""
+    return (f"✅ {sc('tum already vip ho till')} {fmt_date(expiry)} — "
+            f"{sc('naya pass lene par time add ho jayega')}")
+
+
+def seconds_to_reset(now: float) -> float:
+    """Free peeks come back at 12:00 AM IST (the daily limit counts IST days)."""
+    from core.stats import day_range
+    return day_range(0, now)[1] - now
+
+
+def free_plan_text(packs, cfg, left: int, limit: int, reset_secs: float = None) -> str:
+    """/myplan of a free user. With reset_secs it also says when the free peeks come back."""
     if limit and left > 0:
-        quote = f"aaj ke free peeks: {left}/{limit} bache hain\nvip lo aur dekhte raho~"
+        lines = [sc("aaj ke free peeks:") + f" {left}/{limit} " + sc("bache hain")]
     else:
-        quote = "aaj ke free peeks khatam\nvip lo aur dekhte raho~"
-    return _screen("free plan", emo(cfg, "cry"), quote, packs, cfg)
+        lines = [sc("aaj ke free peeks khatam")]
+    if limit and reset_secs is not None:
+        lines.append(f"{emo(cfg, 'sand')} {sc('naye peeks:')} {time_left(reset_secs)} {sc('baad (12:00 am)')}")
+    lines.append(sc("vip lo aur dekhte raho~"))
+    out = f"<b>『 {sc('free plan')} 』</b> {emo(cfg, 'cry')}\n<blockquote>" + "\n".join(lines) + "</blockquote>\n\n"
+    if packs:
+        out += pack_lines(packs, cfg) + "\n\n"
+    return out + f"<b>{emo(cfg, 'eyes')} {sc(FOOTER)}</b>"
+
+
+def free_status_line(left: int, limit: int) -> str:
+    """First line of /premium for a user without VIP (empty when free peeks are unlimited)."""
+    if not limit:
+        return ""
+    tail = f"{sc('aaj ke free peeks:')} {left}/{limit} {sc('bache hain')}" if left > 0 else sc("aaj ke free peeks khatam")
+    return f"🆓 {sc('tum abhi free plan pe ho —')} {tail}"
 
 
 def order_text(cfg: dict, pack: dict, order_id: str, contact_url: str, ttl_min: int = 5) -> str:
