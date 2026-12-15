@@ -81,9 +81,9 @@ def vip_active_text(cfg: dict, expiry: float, now: float) -> str:
 
 
 def already_vip_line(cfg: dict, expiry: float) -> str:
-    """First line of /premium when the user is already VIP."""
-    return (f"✅ {sc('tum already vip ho till')} {fmt_date(expiry)} — "
-            f"{sc('naya pass lene par time add ho jayega')}")
+    """Top of /premium when the user is already VIP: bold line + quoted validity."""
+    return (f"✅ <b>{sc('tum already vip ho')}</b>\n"
+            f"<blockquote>{sc('till')} {fmt_date(expiry)} — {sc('naya pass lene par time add ho jayega')}</blockquote>")
 
 
 def seconds_to_reset(now: float) -> float:
