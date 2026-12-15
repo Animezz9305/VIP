@@ -372,6 +372,12 @@ class SidDataBase:
 
     async def set_cfg(self, **fields):
         await self.cfg_data.update_one({'_id': 'main'}, {'$set': fields}, upsert=True)
+        if 'contact' in fields:                                # support contact changed -> bot description follows
+            try:
+                from core.botmenu import schedule_description
+                schedule_description()
+            except Exception:
+                pass
 
     # extra DB channels (added from /settings); the main one lives in config.py
     async def get_db_channels(self) -> list:
