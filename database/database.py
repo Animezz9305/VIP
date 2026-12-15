@@ -6,6 +6,7 @@ import motor.motor_asyncio
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from config import DB_URI, DB_NAME, DEFAULT_VERIFY_TIME
+from core.dbrouter import DbRouter
 from core.packs import normalize_plans
 from core.stats import day_range
 
@@ -38,6 +39,7 @@ class SidDataBase:
         self.subs_data = self.database['category_subs']        # one doc per (user, category)
         self.batches_data = self.database['batches']           # every batch made from the admin panel / /batch
         self.opens_data = self.database['link_opens']          # one doc per delivered link (free-limit + stats)
+        self.clones_data = self.database['clones']             # clone bots made with /clone (main database only)
     
     
     #ABSTRACT FORCE SUB MANAGEMENT
@@ -570,6 +572,30 @@ class SidDataBase:
         v = (await self.get_cfg()).get('free_limit')
         return 1 if v is None else int(v)                      # 0 = unlimited
 
+    # ------------------------------------------------------------------ CLONE BOTS
+    async def add_clone(self, doc: dict):
+        await self.clones_data.delete_one({'_id': doc['_id']})
+        await self.clones_data.insert_one(doc)
+
+    async def get_clones(self) -> list:
+        return await self.clones_data.find({}).to_list(length=None)
+
+    async def del_clone(self, bot_id: int):
+        await self.clones_data.delete_one({'_id': bot_id})
+
+    async def copy_settings_to(self, other, skip_cfg=('contact', 'catalog_chat', 'swap_username', 'webhook_secret')):
+        """Give a new clone the same look and features: plans, UPI, emojis, timers, protect... Users, admins, buyers,
+        payments, batches and force-sub stay empty. The clone's contact is left unset and payments go manual."""
+        for name in ('auto_delete_data', 'protect_content_data', 'del_timer_data', 'hide_caption_data',
+                     'channel_button_data', 'channel_button_link_data'):
+            for d in await getattr(self, name).find({}).to_list(length=None):
+                await getattr(other, name).delete_one({'_id': d['_id']})
+                await getattr(other, name).insert_one(d)
+        cfg = {k: v for k, v in (await self.get_cfg()).items() if k != '_id' and k not in skip_cfg}
+        cfg['pay_mode'] = 'manual'
+        if cfg:
+            await other.cfg_data.update_one({'_id': 'main'}, {'$set': cfg}, upsert=True)
+
     # ------------------------------------------------------------------ BATCHES
     async def add_batch(self, doc: dict):
         doc['created'] = time.time()
@@ -651,4 +677,5 @@ class SidDataBase:
             pass
 
 
-kingdb = SidDataBase(DB_URI, DB_NAME)
+main_db = SidDataBase(DB_URI, DB_NAME)
+kingdb = DbRouter(main_db)             # a clone bot gets its own database through this router (core/dbrouter.py)
