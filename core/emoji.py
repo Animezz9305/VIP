@@ -18,6 +18,10 @@ SLOTS = {
     "clock": "⏰",
     "sand": "⏳",
     "stop": "🛑",
+    "adult": "🔞",
+    "wink": "😉",
+    "plead": "🥺",
+    "no": "🚫",
 }
 
 

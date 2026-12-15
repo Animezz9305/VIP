@@ -94,15 +94,15 @@ def seconds_to_reset(now: float) -> float:
 
 
 def free_plan_text(packs, cfg, left: int, limit: int, reset_secs: float = None) -> str:
-    """/myplan of a free user. With reset_secs it also says when the free peeks come back."""
+    """/myplan of a free user: peeks left (😉) or peeks over (🥺), then the packs."""
     if limit and left > 0:
-        lines = [sc("aaj ke free peeks:") + f" {left}/{limit} " + sc("bache hain")]
+        face = emo(cfg, "wink")
+        lines = [f"{emo(cfg, 'eyes')} {sc('free peeks bache:')} {left}/{limit}",
+                 f"{sc('vip lo, unlimited maze~')} {emo(cfg, 'kiss')}"]
     else:
-        lines = [f"{emo(cfg, 'stop')} {sc('aaj ke free peeks khatam')}"]
-    if limit and left > 0 and reset_secs is not None:
-        lines.append(f"{emo(cfg, 'sand')} {sc('naye peeks:')} {time_left(reset_secs)} {sc('baad (12:00 am)')}")
-    lines.append(sc("vip lo aur dekhte raho~"))
-    out = f"<b>『 {sc('free plan')} 』</b> {emo(cfg, 'cry')}\n<blockquote>" + "\n".join(lines) + "</blockquote>\n\n"
+        face = emo(cfg, "plead")
+        lines = [f"{emo(cfg, 'no')} {sc('aaj ke free peeks khatam')}", sc("vip lo aur dekhte raho~")]
+    out = f"{emo(cfg, 'adult')} <b>『 {sc('free plan')} 』</b> {face}\n<blockquote>" + "\n".join(lines) + "</blockquote>\n\n"
     if packs:
         out += pack_lines(packs, cfg) + "\n\n"
     return out + f"<b>{emo(cfg, 'eyes')} {sc(FOOTER)}</b>"
@@ -124,7 +124,7 @@ def order_text(cfg: dict, pack: dict, order_id: str, contact_url: str, ttl_min: 
     out += sc("❶ kisi bhi upi app se ye qr scan karo\n"
               f"❷ exactly {amt} pay karo — amount mat badalna\n"
               f"❸ vip seconds mein unlock, phir sab tumhara {emo(cfg, 'hot')}") + "\n\n"
-    out += sc("📲 same phone? uper qr per dabao fir save karo → upi app me scan → gallery se qr chuno\n"
+    out += sc("📲 same phone? uper save qr dabao → upi app me scan → gallery se qr chuno\n"
               f"⏳ ye qr sirf {ttl_min} minute valid hai, jaldi karo~") + "\n"
     handle = support_handle(contact_url)
     if handle:
