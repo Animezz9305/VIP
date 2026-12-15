@@ -45,7 +45,7 @@ class Client():
             chat = await self.get_chat(chat_id)
             chat_id = chat.id
         
-        future = loop.create_future()
+        future = asyncio.get_running_loop().create_future()   # the loop main.py runs on (not the one at import time)
         future.add_done_callback(
             functools.partial(self.clear_listener, chat_id)
         )
