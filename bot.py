@@ -85,11 +85,12 @@ class Bot(Client):
         self.LOGGER(__name__).info(f"{self.name} Bot Running..!")
         self.LOGGER(__name__).info(f"OPERATION SUCCESSFULL ✅")
         #web-response
-        app = web.AppRunner(await web_server())
+        app = web.AppRunner(await web_server(self))
         await app.setup()
         bind_address = "0.0.0.0"
         await web.TCPSite(app, bind_address, PORT).start()
 
+        await kingdb.ensure_indexes()
         from plugins.catalog import expiry_loop
         self._expiry_task = asyncio.create_task(expiry_loop(self))
 
