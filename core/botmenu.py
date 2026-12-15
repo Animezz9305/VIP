@@ -45,10 +45,53 @@ async def _set_for(client, chat_id: int, rows):
         log.debug("menu for %s: %s", chat_id, e)
 
 
+async def description_text(client, cfg: dict) -> str:
+    """The "What can this bot do?" text shown in an empty chat, before /start (max 512 chars).
+    The help @handle follows the bot's Contact setting (a t.me link / @username), else the owner's @username."""
+    from core.packs import support_handle
+    from core.premium import contact_url
+    text = ("Mere private club mein welcome, jaan 😈💋\n"
+            "Koi bhi link kholo aur exclusive drops pao — roz kuch free peeks, "
+            "ya VIP lo aur unlimited maze karo 🔥")
+    handle = support_handle(contact_url(cfg)).replace("&amp;", "&")
+    if not handle:
+        try:
+            u = (await client.get_users(OWNER_ID)).username
+            handle = f"@{u}" if u else ""
+        except Exception:
+            handle = ""
+    if handle:
+        text += f"\n\nHelp chahiye? {handle}"
+    return text[:512]
+
+
+async def set_description(client):
+    """Sets the bot's description (and the short profile text) through the raw API, so no BotFather is needed."""
+    try:
+        from pyrogram import raw
+        from database.database import kingdb
+        text = await description_text(client, await kingdb.get_cfg())
+        await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", description=text))
+        await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", about="Private club 🔞 — free peeks ya VIP 🔥"))
+    except Exception as e:
+        log.warning("could not set the bot description: %s", e)
+
+
+def schedule_description():
+    """Contact was changed in the settings: update the description at once."""
+    if CLIENT is None:
+        return
+    try:
+        asyncio.get_running_loop().create_task(set_description(CLIENT))
+    except RuntimeError:
+        pass
+
+
 async def set_menus(client):
     """Called once at start: default menu for everyone + owner menu + every admin's menu."""
     global CLIENT
     CLIENT = client
+    await set_description(client)
     from database.database import kingdb
     from pyrogram.types import BotCommandScopeAllPrivateChats
     try:
