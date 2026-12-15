@@ -100,8 +100,13 @@ async def clones_cmd(client, message):
     await message.reply_text(text, reply_markup=kb, quote=True)
 
 
-@Bot.on_callback_query(filters.regex(r"^cl\|") & filters.user(OWNER_ID) & filters.create(_main_only))
-async def clones_cb(client, query):
+@Bot.on_callback_query(filters.regex(r"^cl\|") & filters.user(OWNER_ID) & filters.create(_main_only), group=-1)
+async def clones_cb(client, query):                         # group -1: advance_query.py has a catch-all in group 0
+    await _clones_cb(client, query)
+    query.stop_propagation()                                # raises: must stay the last line
+
+
+async def _clones_cb(client, query):
     _, act, arg = (query.data.split("|") + ["", ""])[:3]
     if act == "rm":
         kb = Markup([[Btn("✅ Haan, band karo", callback_data=f"cl|yes|{arg}"), Btn("↩️ Wapas", callback_data="cl|back|0")]])

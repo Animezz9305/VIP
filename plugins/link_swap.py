@@ -59,7 +59,7 @@ async def done_cmd(client, message):
     await message.reply_text("Swap mode off." if was else "Swap mode was not on.", quote=True)
 
 
-@Bot.on_callback_query(filters.regex(r"^lsw\|stop$"))
+@Bot.on_callback_query(filters.regex(r"^lsw\|stop$"), group=-1)     # group -1: plugins/advance_query.py has a catch-all in group 0
 async def stop_cb(client, query):
     _on.discard(query.from_user.id)
     await query.answer("swap mode off")
@@ -67,6 +67,7 @@ async def stop_cb(client, query):
         await query.message.edit_text("Swap mode off.")
     except Exception:
         pass
+    query.stop_propagation()
 
 
 def _swap_markup(markup, name):
