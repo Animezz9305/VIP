@@ -148,16 +148,16 @@ async def plan_cmd(client, message):
 @Bot.on_message(filters.command("myplan") & filters.private & ~banUser)
 async def myplan_cmd(client, message):
     uid = message.from_user.id
+    from plugins.vip import myplan_view
+    view = await myplan_view(uid)
+    if view:                                               # packs exist -> VIP ACTIVE HAI / FREE PLAN screen
+        return await message.reply_text(view[0], reply_markup=view[1], quote=True)
     exp = await kingdb.get_premium_expiry(uid)
     if exp:
         body = tpl("<b>『 your plan 』</b>\n<blockquote>plan: premium 💎\nleft: {l}\nvalid till: {t}</blockquote>",
                    l=left(exp), t=fmt_ts(exp))
         kb = Markup([[_colored(sc("💎 extend"), "primary", callback_data="buy_prem")], [CLOSE]])
     else:
-        from plugins.vip import myplan_view
-        view = await myplan_view(uid)
-        if view:                                           # packs exist -> the FREE PLAN screen with the packs
-            return await message.reply_text(view[0], reply_markup=view[1], quote=True)
         body = ("<b>『 ʏᴏᴜʀ ᴘʟᴀɴ ɪɴғᴏʀᴍᴀᴛɪᴏɴ 』</b>\n"
                 "<blockquote>Sᴛᴀᴛᴜs: <b>ғʀᴇᴇ</b></blockquote>\n"
                 "<blockquote>ʏᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ ᴀɴʏ ᴀᴄᴛɪᴠᴇ ᴘʀᴇᴍɪᴜᴍ ᴘʟᴀɴ..</blockquote>")
