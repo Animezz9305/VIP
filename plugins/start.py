@@ -28,6 +28,9 @@ async def start_command(client: Client, message: Message):
     if not await kingdb.present_user(id):
         try: await kingdb.add_user(id)
         except: pass
+    else:
+        try: await kingdb.touch_user(id)                   # "Active today" stat
+        except: pass
                 
     text = message.text        
     if len(text)>7:
@@ -53,6 +56,12 @@ async def start_command(client: Client, message: Message):
                 return await send_premium_required(client, message)
             return await deliver_files(client, message, base64_string)
 
+        # daily free limit: a free user who used all free links today gets the "FREE PEEKS KHATAM" screen
+        if await free_limit_reached(id):
+            from plugins.vip import free_over_view
+            text_, kb_ = await free_over_view()
+            return await message.reply(text_, reply_markup=kb_, disable_web_page_preview=True)
+
         # verification required (shortener on, not premium / admin / already verified)
         if await needs_verification(id):
             if await send_verify_screen(client, message, base64_string):
@@ -61,6 +70,9 @@ async def start_command(client: Client, message: Message):
         await deliver_files(client, message, base64_string)
 
     else:
+        from plugins.vip import home_for
+        if await home_for(client, message):                # admins -> admin panel · users -> free peeks + VIP packs
+            return
         from plugins.catalog import catalog_view
         view = await catalog_view()
         if view:                                           # categories exist -> course catalog is the home screen
@@ -93,6 +105,28 @@ async def start_command(client: Client, message: Message):
         )
         try: await message.delete()
         except: pass
+
+
+async def _is_free_user(uid: int) -> bool:
+    """Not premium, not an admin / the owner."""
+    if uid == OWNER_ID or await kingdb.admin_exist(uid):
+        return False
+    return not await kingdb.is_premium(uid)
+
+
+async def free_limit_reached(uid: int) -> bool:
+    """True when a free user already opened today's allowed number of links (limit 0 = unlimited)."""
+    if not await _is_free_user(uid):
+        return False
+    limit = await kingdb.get_free_limit()
+    return bool(limit) and await kingdb.free_used_today(uid) >= limit
+
+
+async def count_open(uid: int):
+    try:
+        await kingdb.log_open(uid, await _is_free_user(uid))
+    except Exception as e:
+        print(f"[count_open] {e}")
 
 
 async def send_verify_screen(client: Client, message: Message, base64_string: str) -> bool:
@@ -199,6 +233,7 @@ async def deliver_files(client: Client, message: Message, base64_string: str):
             
         if not messages:
             return await message.reply("<b>❌ Nᴏ ғɪʟᴇs ғᴏᴜɴᴅ (ᴍᴇssᴀɢᴇs ᴅᴇʟᴇᴛᴇᴅ ᴏʀ ʙᴏᴛ ɪs ɴᴏᴛ ᴀᴅᴍɪɴ ɪɴ ᴛʜᴀᴛ DB ᴄʜᴀɴɴᴇʟ).</b>")
+        await count_open(id)                               # feeds the daily free limit + the "Batch opens" stat
         for idx, msg in enumerate(messages):
             if bool(CUSTOM_CAPTION) & bool(msg.document):
                 caption = CUSTOM_CAPTION.format(previouscaption = "" if not msg.caption else msg.caption.html, filename = msg.document.file_name)

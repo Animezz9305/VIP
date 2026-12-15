@@ -108,36 +108,9 @@ def perks_of(cfg: dict) -> list:
 
 
 async def _plans_view(uid: int):
-    """(text, keyboard) of the plan list."""
-    cfg = await kingdb.get_cfg()
-    plans = list(cfg.get("plans") or [])
-    exp = await kingdb.get_premium_expiry(uid)
-    perks = "\n".join("• " + sc(esc(x)) for x in perks_of(cfg))
-    text = f"<blockquote><b>● {_bold('PREMIUM VIP SUBSCRIPTION')} ●</b></blockquote>\n<blockquote>{perks}</blockquote>\n"
-    if exp:
-        text += tpl("<blockquote>your premium: {l} left\nvalid till: {t}</blockquote>\n", l=left(exp), t=fmt_ts(exp))
-    upi = cfg.get("upi_id")
-    rows = []
-    trial = int(cfg.get("trial_secs") or 0)
-    if trial and not exp and not await kingdb.trial_used(uid):
-        rows.append([_colored(sc(f"free trial • {fmt_secs(trial)}"), "primary", callback_data="pm|trial")])      # full width, on top
-    if not plans:
-        text += sc("premium isn't on sale right now. please contact the admin.")
-    else:
-        text += f"<blockquote><b>{sc('select your plan :')}</b></blockquote>\n<blockquote>{_plan_cards(plans)}</blockquote>\n{LINE}\n"
-        if upi:
-            text += f"<blockquote>❗️{sc('pick a plan to pay via UPI QR.')}</blockquote>\n{LINE}"
-            btns = [_colored(sc(plan_label(p)), "success", callback_data=f"pm|pick|{i}")
-                    for i, p in enumerate(plans)]                                                 # all green
-            rows += [btns[i:i + 2] for i in range(0, len(btns), 2)]                               # 2 buttons per line
-        else:
-            text += sc("online payment isn't set up yet. please contact the admin to buy.")
-    if await _is_staff(uid):                      # tell the owner / admins exactly what is still missing
-        missing = [m for m, ok in (("add at least one plan", bool(plans)), ("set the UPI id", bool(upi))) if not ok]
-        if missing:
-            text += "\n\n" + tpl("<blockquote>⚙️ admin: " + " and ".join(missing) + " in /settings → plan settings.</blockquote>")
-    rows.append([_colored(sc("contact"), "primary", url=contact_url(cfg))])                    # last line: contact only (blue)
-    return text, Markup(rows)
+    """(text, keyboard) of the plan list: the VIP ACCESS screen with the VIP packs (plugins/vip.py)."""
+    from plugins.vip import plans_view
+    return await plans_view(uid)
 
 
 async def _edit_or_send(client, query, text: str, kb):
@@ -181,6 +154,10 @@ async def myplan_cmd(client, message):
                    l=left(exp), t=fmt_ts(exp))
         kb = Markup([[_colored(sc("💎 extend"), "primary", callback_data="buy_prem")], [CLOSE]])
     else:
+        from plugins.vip import myplan_view
+        view = await myplan_view(uid)
+        if view:                                           # packs exist -> the FREE PLAN screen with the packs
+            return await message.reply_text(view[0], reply_markup=view[1], quote=True)
         body = ("<b>『 ʏᴏᴜʀ ᴘʟᴀɴ ɪɴғᴏʀᴍᴀᴛɪᴏɴ 』</b>\n"
                 "<blockquote>Sᴛᴀᴛᴜs: <b>ғʀᴇᴇ</b></blockquote>\n"
                 "<blockquote>ʏᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ ᴀɴʏ ᴀᴄᴛɪᴠᴇ ᴘʀᴇᴍɪᴜᴍ ᴘʟᴀɴ..</blockquote>")
@@ -215,8 +192,10 @@ async def buy_cb(client, query):
             await query.answer(sc(msg), show_alert=True)
             text, kb = await _plans_view(uid)
             await _edit_or_send(client, query, text, kb)
-        elif action == "pick":
-            await _send_qr(client, query, arg)
+        elif action == "pick":                             # old message: arg is the plan index, not the pack id
+            from plugins.vip import start_order
+            packs = await kingdb.get_packs()
+            await start_order(client, query, str(packs[int(arg)]["id"]) if arg.isdigit() and int(arg) < len(packs) else "0")
         elif action == "paid":
             plans = await _plans()
             if not arg.isdigit() or int(arg) >= len(plans):
@@ -292,9 +271,15 @@ async def on_proof(client, message):
     if not p:
         return
     plan = p["plan"]
-    pid = f"{int(time.time())}{uid % 10000}"
-    await kingdb.create_payment({"_id": pid, "user_id": uid, "amount": plan["price"], "secs": plan["secs"],
-                                 "status": "pending"})
+    if p.get("oid"):                                       # order from the VIP flow: it already exists, just move it to pending
+        pid = p["oid"]
+        if not await kingdb.move_payment(pid, ["created", "expired"], "pending"):
+            await message.reply_text(sc("ye order ab valid nahi hai. naya order banao (/premium)."), quote=True)
+            return message.stop_propagation()
+    else:
+        pid = f"{int(time.time())}{uid % 10000}"
+        await kingdb.create_payment({"_id": pid, "user_id": uid, "amount": plan["price"], "secs": plan["secs"],
+                                     "status": "pending"})
     u = message.from_user
     caption = tpl("<b>💳 payment proof</b>\n<blockquote>from: {n} <code>{id}</code>\nplan: {p}\namount: ₹{a}\nid: <code>{pid}</code></blockquote>",
                   n=esc(u.first_name or ""), id=uid, p=fmt_secs(plan["secs"]), a=plan["price"], pid=pid)
@@ -333,6 +318,11 @@ async def _decide(client, query, action: str, pid: str):
         await _dm(client, pay["user_id"], tpl("<b>🎉 premium activated!</b>\n<blockquote>valid till: {t}\nno more verification.</blockquote>",
                                               t=fmt_ts(exp)))
         mark = f"✅ approved by {who}"
+        try:
+            from plugins.vip import notify_staff
+            await notify_staff(client, pay, "manual approve")
+        except Exception as e:
+            log.warning("payment notice failed: %s", e)
     else:
         await _dm(client, pay["user_id"], tpl("<b>❌ your payment wasn't approved.</b>\n<blockquote>if you paid, contact the admin with your payment id <code>{p}</code>.</blockquote>", p=pid))
         mark = f"❌ rejected by {who}"

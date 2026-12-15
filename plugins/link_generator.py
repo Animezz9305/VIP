@@ -5,6 +5,7 @@ from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 from bot import Bot
 from helper_func import encode, get_message_ref, is_admin
 from core.flow import link_flow
+from database.database import kingdb
 import asyncio
 
 CANCEL_TXT = "<b>❌ Cᴀɴᴄᴇʟʟᴇᴅ.</b>"
@@ -65,6 +66,13 @@ async def _batch_link_inner(client: Client, message: Message, prefix: str, title
     string = f"{prefix}-{f_msg_id * abs(f_cid)}-{s_msg_id * abs(f_cid)}"
     base64_string = await encode(string)
     link = f"https://t.me/{client.username}?start={base64_string}"
+    try:                                                    # shows up in the admin panel -> Batches & links / Stats
+        import uuid
+        await kingdb.add_batch({"_id": uuid.uuid4().hex[:8], "kind": "premium" if prefix == "pget" else "normal",
+                                "files": abs(s_msg_id - f_msg_id) + 1, "by": message.from_user.id,
+                                "parts": [{"link": link, "files": abs(s_msg_id - f_msg_id) + 1}]})
+    except Exception as e:
+        print(f"[link_generator] could not record the batch: {e}")
     reply_markup = InlineKeyboardMarkup([[InlineKeyboardButton("🔁 Sʜᴀʀᴇ URL", url=f'https://telegram.me/share/url?url={link}')]])
     await second_message.reply_text(f"<b>{title}</b>\n<blockquote>{link}</blockquote>", quote=True, reply_markup=reply_markup, disable_web_page_preview=True)
 
