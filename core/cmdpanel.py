@@ -47,6 +47,10 @@ CATEGORIES = [
         ("/restart", "", "restart the bot", 2),
         ("/cmd", "", "open this command center", 1),
     ], ""),
+    ("panel", "🛠", "admin panel", [
+        ("/panel", "", "open the admin panel (admins also get it on /start)", 1),
+        ("/user", "", "see the normal user's /start screen", 1),
+    ], "batches · stats · VIP packs · users · broadcast · exports · settings are all inside the panel."),
     ("member", "🙋", "user commands", [
         ("/start", "", "open the bot / a file link", 0),
         ("/help", "", "how the bot works", 0),
