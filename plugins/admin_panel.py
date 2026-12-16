@@ -248,12 +248,13 @@ async def _copy_all(client, refs: list, on_progress=None):
     return ids, failed
 
 
-def _link_messages(links: list, premium: bool) -> list:
-    """'Here is your link 👇  Part 1 - …' split into messages under the Telegram length limit."""
-    head = "<b>Here is your link 👇</b>" + ("  💎 <i>premium</i>" if premium else "")
+def _link_messages(links: list, premium: bool, tag: bool = True) -> list:
+    """'Here is your link 👇  Part 1 - …' (Part N in bold) split into messages under the Telegram length limit.
+    tag=False leaves the "💎 premium" mark out (the catalog channel post looks the same for every batch)."""
+    head = "<b>Here is your link 👇</b>" + ("  💎 <i>premium</i>" if premium and tag else "")
     chunks, cur = [], head
     for i, link in enumerate(links, 1):
-        line = f"\n\nPart {i} - {link}"
+        line = f"\n\n<b>Part {i}</b> - {link}"
         if len(cur) + len(line) > MSG_LIMIT:
             chunks.append(cur)
             cur = head + " <i>(continued)</i>"
@@ -306,7 +307,7 @@ async def act_done(client, query, arg=""):
     chat = cfg.get("catalog_chat")
     if chat:
         try:
-            for m in msgs:
+            for m in _link_messages(links, s["kind"] == "premium", tag=False):      # same look as the screenshot
                 await _send(client, int(chat), m)
         except Exception as e:
             await _send(client, first_chat, f"⚠️ Could not post to the catalog channel: <code>{esc(e)}</code>")
