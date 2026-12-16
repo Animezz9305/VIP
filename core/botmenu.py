@@ -101,7 +101,7 @@ async def set_description(client):
         from database.database import kingdb
         text = await description_text(client, await kingdb.get_cfg())
         await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", description=text))
-        await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", about="Private club 🔞 — free peeks ya VIP 🔥"))
+        await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", about="🔞 Private VIP club · sirf 18+ · garma garam exclusive drops 🔥"))
     except Exception as e:
         log.warning("could not set the bot description: %s", e)
 
