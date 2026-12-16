@@ -29,6 +29,7 @@ from bot import Bot
 from config import OWNER_ID
 from core.emoji import SLOTS
 from core.exports import to_csv, ts as csv_ts
+from core.batchview import batch_name, code_of, part_codes, views
 from core.packs import MAX_PACKS, money, pack_text
 from core.premium import parse_plan
 from core.stats import day_range, day_text, last_days_range, month_range, stats_text
@@ -292,7 +293,7 @@ async def act_done(client, query, arg=""):
     for part in parts:
         token = await encode(f"{prefix}-{part[0] * abs(cid)}-{part[-1] * abs(cid)}")
         links.append(f"https://t.me/{client.username}?start={token}")
-    await kingdb.add_batch({"_id": uuid.uuid4().hex[:8], "kind": s["kind"], "files": len(ids), "by": uid,
+    await kingdb.add_batch({"_id": code_of(links[0]), "kind": s["kind"], "files": len(ids), "by": uid,
                             "parts": [{"link": l, "files": len(p)} for l, p in zip(links, parts)]})
 
     msgs = _link_messages(links, s["kind"] == "premium")
@@ -311,6 +312,11 @@ async def act_done(client, query, arg=""):
             await _send(client, first_chat, f"⚠️ Could not post to the catalog channel: <code>{esc(e)}</code>")
 
 
+async def _batch_views(b: dict) -> dict:
+    start, _ = day_range(0)
+    return views(await kingdb.batch_opens(part_codes(b)), start)
+
+
 async def act_bl(client, query, arg=""):
     rows = await kingdb.list_batches(10)
     total = await kingdb.count_batches()
@@ -320,11 +326,13 @@ async def act_bl(client, query, arg=""):
     lines, btns = [], []
     for b in rows:
         kind = "💎" if b.get("kind") == "premium" else "⭐"
-        lines.append(f"{kind} <code>{b['_id']}</code> · {b.get('files', 0)} files · {len(b.get('parts') or [])} part(s) · {_fmt_dt(b.get('created'))}")
-        btns.append(_b(f"{kind} {b['_id']}", "bv", None, b["_id"]))
+        v = await _batch_views(b)
+        name = batch_name(b)
+        lines.append(f"{kind} <code>{name}</code> · {b.get('files', 0)} files · 👁 {v['unique']} · {v['opens']} opens")
+        btns.append(_b(f"{name} · {v['unique']} views", "bv", None, b["_id"]))
     kb = [btns[i:i + 2] for i in range(0, len(btns), 2)] + [_back()]
-    await _edit(query, f"📦 <b>Batches & links</b> (last {len(rows)} of {total})\n\n" + "\n".join(lines) +
-                "\n\nTap a batch to get its links again.", Markup(kb))
+    await _edit(query, f"📦 <b>Batches & links</b> (last {len(rows)} of {total})\n"
+                       "Tap one for its link, views and options.\n\n" + "\n".join(lines), Markup(kb))
 
 
 async def act_bv(client, query, arg):
@@ -333,9 +341,19 @@ async def act_bv(client, query, arg):
         return await query.answer("batch not found", show_alert=True)
     b = docs[0]
     await query.answer()
-    msgs = _link_messages([p["link"] for p in b.get("parts") or []], b.get("kind") == "premium")
-    for i, m in enumerate(msgs):
-        await _send(client, query.message.chat.id, m, Markup([_back("bl", "‹ Back to batches")]) if i == len(msgs) - 1 else None)
+    v = await _batch_views(b)
+    links = [p["link"] for p in b.get("parts") or []]
+    kind = "💎 Premium" if b.get("kind") == "premium" else "⭐ Normal"
+    card = (f"📁 <b>Batch</b> <code>{esc(batch_name(b))}</code>\n"
+            f"Type: {kind}\nItems: {b.get('files', 0)}\nCreated: {_fmt_dt(b.get('created'))}\n\n"
+            f"👁 Unique viewers: <b>{v['unique']}</b>\n⏰ Viewers today: <b>{v['today']}</b>\n🔁 Total opens: <b>{v['opens']}</b>")
+    kb = Markup([[_b("Refresh", "bv", None, arg)], [_b("All batches", "bl")], _back()])
+    inline = "\n\n" + "\n".join(f"Part {i} - {l}" if len(links) > 1 else l for i, l in enumerate(links, 1))
+    if len(card) + len(inline) < 3800:
+        return await _edit(query, card + inline, kb)
+    await _edit(query, card, kb)                                   # too many parts for one message: links follow
+    for m in _link_messages(links, b.get("kind") == "premium"):
+        await _send(client, query.message.chat.id, m)
 
 
 # ------------------------------------------------------------------ today / yesterday / stats

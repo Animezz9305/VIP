@@ -122,9 +122,11 @@ async def free_limit_reached(uid: int) -> bool:
     return bool(limit) and await kingdb.free_used_today(uid) >= limit
 
 
-async def count_open(uid: int):
+async def count_open(uid: int, code: str = None):
     try:
-        await kingdb.log_open(uid, await _is_free_user(uid))
+        if uid == OWNER_ID or await kingdb.admin_exist(uid):          # staff views are not counted (the drop header says so)
+            return
+        await kingdb.log_open(uid, await _is_free_user(uid), code)
     except Exception as e:
         print(f"[count_open] {e}")
 
@@ -233,7 +235,7 @@ async def deliver_files(client: Client, message: Message, base64_string: str):
             
         if not messages:
             return await message.reply("<b>❌ Nᴏ ғɪʟᴇs ғᴏᴜɴᴅ (ᴍᴇssᴀɢᴇs ᴅᴇʟᴇᴛᴇᴅ ᴏʀ ʙᴏᴛ ɪs ɴᴏᴛ ᴀᴅᴍɪɴ ɪɴ ᴛʜᴀᴛ DB ᴄʜᴀɴɴᴇʟ).</b>")
-        await count_open(id)                               # feeds the daily free limit + the "Batch opens" stat
+        await count_open(id, base64_string)                               # feeds the daily free limit + the "Batch opens" stat
         try:                                               # 🔥 『 TUMHARA PRIVATE DROP 』 🥵 — N, before the files
             from core.vipview import drop_header
             if id == OWNER_ID or await kingdb.admin_exist(id): role = "admin"

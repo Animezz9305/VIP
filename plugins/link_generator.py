@@ -68,7 +68,7 @@ async def _batch_link_inner(client: Client, message: Message, prefix: str, title
     link = f"https://t.me/{client.username}?start={base64_string}"
     try:                                                    # shows up in the admin panel -> Batches & links / Stats
         import uuid
-        await kingdb.add_batch({"_id": uuid.uuid4().hex[:8], "kind": "premium" if prefix == "pget" else "normal",
+        await kingdb.add_batch({"_id": base64_string, "kind": "premium" if prefix == "pget" else "normal",
                                 "files": abs(s_msg_id - f_msg_id) + 1, "by": message.from_user.id,
                                 "parts": [{"link": link, "files": abs(s_msg_id - f_msg_id) + 1}]})
     except Exception as e:
