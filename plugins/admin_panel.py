@@ -251,7 +251,7 @@ async def _copy_all(client, refs: list, on_progress=None):
 def _link_messages(links: list, premium: bool, tag: bool = True) -> list:
     """'Here is your link 👇  Part 1 - …' (Part N in bold) split into messages under the Telegram length limit.
     tag=False leaves the "💎 premium" mark out (the catalog channel post looks the same for every batch)."""
-    head = "<b>Here is your link 👇</b>" + ("  💎 <i>premium</i>" if premium and tag else "")
+    head = "<b>𝐇𝐞𝐫𝐞 𝐢𝐬 𝐲𝐨𝐮𝐫 𝐥𝐢𝐧𝐤 👇👇</b>" + ("  💎 <i>premium</i>" if premium and tag else "")
     chunks, cur = [], head
     for i, link in enumerate(links, 1):
         line = f"\n\n<b>Part {i}</b> - {link}"
