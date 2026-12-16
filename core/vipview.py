@@ -148,16 +148,16 @@ def free_status_line(left: int, limit: int) -> str:
 def order_text(cfg: dict, pack: dict, order_id: str, contact_url: str, ttl_min: int = 5) -> str:
     amt = money(pack["price"])
     quote = f"{emo(cfg, 'money')} amount: {amt}\n🧾 order: {{oid}}"
-    out = f"<b>『 {sc(pack_text(pack))} 』</b> {emo(cfg, 'crown')}\n"
+    out = f"{emo(cfg, 'crown')} <b>『 {sc(pack_text(pack))} 』</b> {emo(cfg, 'face')}\n"
     out += "<blockquote>" + sc(quote).replace("{oid}", f"<code>{esc(order_id)}</code>") + "</blockquote>\n"
     out += sc("❶ kisi bhi upi app se ye qr scan karo\n"
               f"❷ exactly {amt} pay karo — amount mat badalna\n"
               f"❸ vip seconds mein unlock, phir sab tumhara {emo(cfg, 'hot')}") + "\n\n"
     out += sc("📲 same phone? uper qr per dabao fir save karo → upi app me scan → gallery se qr chuno\n"
-              f"⏳ ye qr sirf {ttl_min} minute valid hai, jaldi karo~") + "\n"
+              "⏳ ye qr sirf ") + f"<b>{sc(f'{ttl_min} minute')}</b>" + sc(" valid hai, jaldi karo~") + "\n"
     handle = support_handle(contact_url)
     if handle:
-        out += f"💬 {sc('help chahiye?')} {handle}"
+        out += f"💬 {sc('help chahiye?')}\n{handle}"
     return out.rstrip()
 
 
@@ -167,10 +167,15 @@ def paid_text(cfg: dict, pack: dict, order_id: str, valid_till: str) -> str:
             f"{sc('ab links kholo — na limit, na wait')} {emo(cfg, 'hot')}")
 
 
-def expired_text(order_id: str) -> str:
-    return (f"<b>⏳ {sc('qr expire ho gaya')}</b>\n<blockquote>{sc('order:')} <code>{esc(order_id)}</code>\n"
-            + sc("agar pay kar diya hai to thoda ruko — payment mil gaya to vip khud active ho jayega. "
-                 "nahi kiya to naya qr lo.") + "</blockquote>")
+def expired_text(order_id: str, cfg: dict = None, contact_url: str = "") -> str:
+    out = (f"{emo(cfg, 'sand')} <b>『 {sc('qr expire ho gaya')} 』</b> {emo(cfg, 'plead')}\n"
+           f"<blockquote>{sc('order:')} <code>{esc(order_id)}</code>\n"
+           + sc("agar pay kar diya hai to thoda ruko\npayment mil gaya to vip khud active ho jayega. "
+                "nahi kiya to naya qr lo...") + "</blockquote>")
+    handle = support_handle(contact_url) if contact_url else ""
+    if handle:
+        out += f"\n💕 {sc('help chahiye?')}\n{handle}"
+    return out
 
 
 def staff_payment_text(pay: dict, user_line: str, via: str = "") -> str:
