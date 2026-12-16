@@ -79,7 +79,8 @@ async def description_text(client, cfg: dict) -> str:
     The help @handle follows the bot's Contact setting (a t.me link / @username), else the owner's @username."""
     from core.packs import support_handle
     from core.premium import contact_url
-    text = ("Mere private club mein welcome, jaan 😈💋\n"
+    text = ("🔞 SRIF 18+ 🥵\n\n"
+            "Mere private club mein welcome, jaan 😈💋\n"
             "Koi bhi link kholo aur exclusive drops pao — roz kuch free peeks, "
             "ya VIP lo aur unlimited maze karo 🔥")
     handle = support_handle(contact_url(cfg)).replace("&amp;", "&")
