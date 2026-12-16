@@ -634,6 +634,17 @@ class SidDataBase:
     async def list_batches(self, limit: int = 10) -> list:
         return await self.batches_data.find().sort('created', -1).to_list(length=limit)
 
+    async def del_batch(self, batch_id: str):
+        await self.batches_data.delete_one({'_id': batch_id})
+
+    async def kill_short_codes(self, codes: list) -> int:
+        """Make short links stop working (their code is forgotten). Only a main-database thing: clones use it too."""
+        n = 0
+        for c in codes:
+            r = await self.short_data.delete_one({'_id': c})
+            n += getattr(r, 'deleted_count', 0) or 0
+        return n
+
     async def count_batches(self) -> int:
         return await self.batches_data.count_documents({})
 
