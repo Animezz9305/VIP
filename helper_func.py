@@ -78,15 +78,34 @@ async def is_userJoin(client, user_id, channel_id):
 #=============================================================================================================================================================================
     
 async def encode(string):
+    """The text that goes after ?start= : a short 10-letter code (kept in the MAIN database, so a clone bot opens the
+    same link too).  If the database is not reachable it falls back to the old long base64 payload."""
+    try:
+        import database.database as dbmod
+        return await dbmod.main_db.short_code(string)
+    except Exception as e:
+        print(f'short code failed ({e}), using the long link')
+    return _b64(string)
+
+
+def _b64(string):
     try:
         string_bytes = string.encode("ascii")
         base64_bytes = base64.urlsafe_b64encode(string_bytes)
-        base64_string = (base64_bytes.decode("ascii")).strip("=")
-        return base64_string
+        return (base64_bytes.decode("ascii")).strip("=")
     except Exception as e:
         print(f'Error occured on encode, reason: {e}')
 
+
 async def decode(base64_string):
+    if len(base64_string or "") == 10 and base64_string.isalnum():       # short code -> the real payload
+        try:
+            import database.database as dbmod
+            real = await dbmod.main_db.short_payload(base64_string)
+            if real:
+                return real
+        except Exception as e:
+            print(f'short code lookup failed: {e}')
     try:
         base64_string = base64_string.strip("=") # links generated before this commit will be having = sign, hence striping them to handle padding errors.
         base64_bytes = (base64_string + "=" * (-len(base64_string) % 4)).encode("ascii")
