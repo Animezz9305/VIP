@@ -354,7 +354,7 @@ async def _expire_order(client, chat_id: int, msg_id: int, oid: str, has_photo: 
             return
         pay = await kingdb.get_payment(oid) or {}
         cfg = await kingdb.get_cfg()
-        text = expired_text(oid)
+        text = expired_text(oid, cfg, contact_url(cfg))
         kb = Markup([[pm._colored(sc("🔄 naya qr lo"), "primary", callback_data=f"vp|buy|{pay.get('pack_id', 0)}")],
                      [pm._colored(sc("💬 support se baat karo"), "success", url=contact_url(cfg))]])
         if has_photo:
