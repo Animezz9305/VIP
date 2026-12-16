@@ -19,8 +19,8 @@ def pack_lines(packs: List[dict], cfg: dict) -> str:
     return "\n".join(f"{crown}<b>{pack_text(p)}</b>" for p in rows)
 
 
-def _screen(head: str, head_emoji: str, quote: str, packs: List[dict], cfg: dict) -> str:
-    out = f"<b>『 {sc(head)} 』</b> {head_emoji}\n<blockquote>{sc(quote)}</blockquote>\n\n"
+def _screen(head: str, head_emoji: str, quote: str, packs: List[dict], cfg: dict, lead: str = "") -> str:
+    out = (f"{lead} " if lead else "") + f"<b>『 {sc(head)} 』</b> {head_emoji}\n<blockquote>{sc(quote)}</blockquote>\n\n"
     if packs:
         out += pack_lines(packs, cfg) + "\n\n"
     out += f"<b>{emo(cfg, 'eyes')} {sc(FOOTER)}</b>"
@@ -29,8 +29,9 @@ def _screen(head: str, head_emoji: str, quote: str, packs: List[dict], cfg: dict
 
 def free_over_text(packs, cfg) -> str:
     hot = emo(cfg, "hot")
-    return _screen("free peeks khatam", emo(cfg, "cry"),
-                   f"aaj ke saare free peeks ho gaye, jaan\nvip lo aur sab kuch dekho — na limit, na wait {hot}", packs, cfg)
+    return _screen("free peeks khatam", emo(cfg, "plead"),
+                   f"aaj ke saare free peeks ho gaye, jaan\nvip lo aur sab kuch dekho — na limit, na wait {hot}", packs, cfg,
+                   lead=emo(cfg, "adult"))
 
 
 def welcome_text(packs, cfg, left: int, limit: int) -> str:
