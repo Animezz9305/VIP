@@ -37,6 +37,14 @@ OWNER_COMMANDS = [
 ]
 
 
+MAIN_ONLY = {"clone", "clones"}                             # clone management lives in the main bot only
+
+
+def _rows_for(client, rows):
+    """A clone bot's menu does not list the main-bot-only commands."""
+    return [r for r in rows if r[0] not in MAIN_ONLY] if getattr(client, "is_clone", False) else rows
+
+
 def _cmds(rows):
     from pyrogram.types import BotCommand
     return [BotCommand(c, d) for c, d in rows]
@@ -45,7 +53,7 @@ def _cmds(rows):
 async def _set_for(client, chat_id: int, rows):
     from pyrogram.types import BotCommandScopeChat
     try:
-        await client.set_bot_commands(_cmds(rows), scope=BotCommandScopeChat(chat_id))
+        await client.set_bot_commands(_cmds(_rows_for(client, rows)), scope=BotCommandScopeChat(chat_id))
         return True
     except Exception as e:                # the person has not opened the bot yet -> nothing to set
         log.debug("menu for %s: %s", chat_id, e)
@@ -93,7 +101,7 @@ async def set_description(client):
         from database.database import kingdb
         text = await description_text(client, await kingdb.get_cfg())
         await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", description=text))
-        await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", about="🔞 Private VIP club · sirf 18+ · garma garam exclusive drops 🔥"))
+        await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", about="Private club 🔞 — free peeks ya VIP 🔥"))
     except Exception as e:
         log.warning("could not set the bot description: %s", e)
 
