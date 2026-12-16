@@ -261,7 +261,6 @@ async def start_order(client, query, pack_id: str):
                                  "secs": pack["secs"], "status": "created", "expires": now + QR_TTL, "mode": mode})
     cap = order_text(cfg, pack, oid, contact_url(cfg), QR_TTL // 60)
     kb = Markup([
-        [pm._colored(sc("📥 save qr — same phone pe pay karo"), "success", callback_data=f"vp|save|{oid}")],
         [pm._colored(sc("✅ pay kar diya — check karo"), "primary", callback_data=f"vp|chk|{oid}")],
         [pm._colored(sc("✖ cancel"), "danger", callback_data=f"vp|cx|{oid}"), _support_btn(cfg)],
     ])
