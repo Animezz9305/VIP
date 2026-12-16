@@ -262,7 +262,8 @@ async def start_order(client, query, pack_id: str):
     cap = order_text(cfg, pack, oid, contact_url(cfg), QR_TTL // 60)
     kb = Markup([
         [pm._colored(sc("✅ pay kar diya — check karo"), "primary", callback_data=f"vp|chk|{oid}")],
-        [pm._colored(sc("✖ cancel"), "danger", callback_data=f"vp|cx|{oid}"), _support_btn(cfg)],
+        [pm._colored(sc("✖ cancel"), "danger", callback_data=f"vp|cx|{oid}"),
+         pm._colored(sc("💬 support se baat karo"), "success", url=contact_url(cfg))],
     ])
     await query.answer()
     chat_id = query.message.chat.id
