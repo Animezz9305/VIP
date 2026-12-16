@@ -64,3 +64,19 @@ Join links on the force-sub screen are created per user and revoked after `FSUB_
 
 ## /cmd
 One inline command center for all commands (role aware: user / admin / owner).
+
+---
+
+## VIP bot + admin panel (new)
+
+**Users:** `/start` (free peeks left / "FREE PEEKS KHATAM" + VIP packs) · `/premium` · `/myplan` · tap a pack → order `ODX…` + UPI QR (5 min) with *Pay kar diya — check karo*, *Cancel*, *Support*.
+**Admins:** `/start` or `/panel` → New batch / Premium batch (send media → *Done — make link* → `Part 1 - …` links), Today / Yesterday / Stats, Batches & links (short 10-char links, views, delete), VIP packs (Feature / Remove / New pack), Users (find, give/remove VIP, ban, CSV), Broadcast, Settings (daily free limit, premium emojis, part size, catalog channel, payments mode, webhook secret). `/user` shows the normal user screen to an admin.
+
+**Payments:** `manual` (user sends screenshot, admin approves) or `auto` — your gateway / SMS-forwarder calls
+`POST /payment/webhook` with header `X-Webhook-Secret: <secret>` and body `{"order_id":"ODX…","amount":15,"status":"success"}`; VIP then starts by itself. Set the secret in Panel → Settings → Webhook secret (or env `PAYMENT_WEBHOOK_SECRET`). Every payment sends "₹15 received …" to the owner and admins.
+
+**Link change:** `/swap` (or `/setusername`) replaces the bot username in `t.me/<bot>?start=CODE` links of a post; `/done` to stop.
+
+**Clone bots (owner, main bot only):** `/clone` → send the BotFather token → set the clone's contact. `/clones` lists / stops them. A clone has its own users, buyers, payments and contact, and opens the main bot's batch links (same DB channel).
+
+Tests: `python -m pytest tests/test_vip_admin.py`
