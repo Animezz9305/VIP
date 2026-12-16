@@ -78,7 +78,7 @@ def drop_header(cfg: dict, count: int, role: str = "free", del_secs: int = 0, pr
     elif role == "vip":
         out += f"\n{emo(cfg, 'crown')} {sc('vip — na limit, na wait')}"
     elif limit:
-        out += f"\n🆓 {sc('aaj ke free peeks:')} {min(used, limit)}/{limit}"
+        out += f"\n{emo(cfg, 'eyes')} {sc('free peeks bache:')} {max(limit - used, 0)}/{limit}"
     return out
 
 
@@ -157,7 +157,7 @@ def order_text(cfg: dict, pack: dict, order_id: str, contact_url: str, ttl_min: 
               f"⏳ ye qr sirf {ttl_min} minute valid hai, jaldi karo~") + "\n"
     handle = support_handle(contact_url)
     if handle:
-        out += f"💬 {sc('help chahiye?')}\n{handle}"
+        out += f"💬 {sc('help chahiye?')} {handle}"
     return out.rstrip()
 
 
