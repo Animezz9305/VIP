@@ -46,8 +46,24 @@ async def _set_for(client, chat_id: int, rows):
     from pyrogram.types import BotCommandScopeChat
     try:
         await client.set_bot_commands(_cmds(rows), scope=BotCommandScopeChat(chat_id))
+        return True
     except Exception as e:                # the person has not opened the bot yet -> nothing to set
         log.debug("menu for %s: %s", chat_id, e)
+        return False
+
+
+_staff_done = set()
+
+
+async def ensure_staff_menu(client, user_id: int):
+    """Owner / admin menu for a chat that could not be set at startup (they had not opened the bot yet, e.g. a new
+    clone bot). Called on their first message; once it worked it is not repeated for this bot."""
+    key = (id(client), user_id)
+    if key in _staff_done:
+        return
+    rows = OWNER_COMMANDS if user_id == OWNER_ID else ADMIN_COMMANDS
+    if await _set_for(client, user_id, rows):
+        _staff_done.add(key)
 
 
 async def description_text(client, cfg: dict) -> str:
@@ -77,7 +93,7 @@ async def set_description(client):
         from database.database import kingdb
         text = await description_text(client, await kingdb.get_cfg())
         await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", description=text))
-        await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", about="🔞 Private VIP club · sirf 18+ · garma garam exclusive drops 🔥"))
+        await client.invoke(raw.functions.bots.SetBotInfo(lang_code="", about="Private club 🔞 — free peeks ya VIP 🔥"))
     except Exception as e:
         log.warning("could not set the bot description: %s", e)
 
