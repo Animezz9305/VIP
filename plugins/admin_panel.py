@@ -256,6 +256,8 @@ def _link_messages(links: list, premium: bool, tag: bool = True) -> list:
     chunks, cur = [], head
     for i, link in enumerate(links, 1):
         line = f"\n\n<b>{bold_sans(f'Part {i}')}</b> - {link}"
+        if not tag:                                   # catalog post: the whole line bold, link too
+            line = f"\n\n<b>{bold_sans(f'Part {i}')} - {link}</b>"
         if len(cur) + len(line) > MSG_LIMIT:
             chunks.append(cur)
             cur = head + " <i>(continued)</i>"
