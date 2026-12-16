@@ -5,12 +5,14 @@ The bot answers with the same post whose t.me/<bot>?start=CODE links now point a
 so the clone (same code, same database, same DB channel) sends the same content.
 """
 import logging
+import re
 
 from pyrogram import filters
 from pyrogram.enums import ParseMode
 from pyrogram.types import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Markup
 
 from bot import Bot
+from core.batchview import part_codes
 from core.linkswap import clean_username, swap_links
 from core.ui import esc
 from database.database import kingdb
@@ -93,6 +95,25 @@ async def swap_post(client, message):
     message.stop_propagation()                              # raises: must stay the last line (the post is ours, nobody else handles it)
 
 
+async def _register_in_clone(name: str, html: str) -> int:
+    """The batches whose links were just swapped to a clone bot are added to that clone's "Batches & links" (links rewritten
+    to the clone), so the clone shows them and counts its own views. Returns how many batches were added."""
+    from core import clones
+    app = next((a for a in clones.RUNNING.values() if (getattr(a, "username", "") or "").lower() == name.lower()), None)
+    codes = set(re.findall(r"start=([A-Za-z0-9_-]+)", html or ""))
+    if not app or not codes:
+        return 0
+    import database.database as dbmod
+    n = 0
+    for b in await dbmod.main_db.batches_data.find({}).to_list(length=None):
+        if codes & set(part_codes(b)):
+            doc = dict(b)
+            doc["parts"] = [{**p, "link": swap_links(p.get("link", ""), app.username)[0]} for p in b.get("parts") or []]
+            await app.clone_db.add_batch(doc)
+            n += 1
+    return n
+
+
 async def _swap_one(client, message):
     name = (await kingdb.get_cfg()).get("swap_username")
     if not name:
@@ -111,4 +132,10 @@ async def _swap_one(client, message):
             await message.copy(message.chat.id, caption=new, parse_mode=ParseMode.HTML, reply_markup=markup)
     except Exception as e:
         log.warning("swap failed: %s", e)
-        await message.reply_text(f"❌ Couldn't send it: <code>{esc(str(e))}</code>", quote=True)
+        return await message.reply_text(f"❌ Couldn't send it: <code>{esc(str(e))}</code>", quote=True)
+    try:
+        added = await _register_in_clone(name, html)
+        if added:
+            await message.reply_text(f"📦 {added} batch @{esc(name)} ke Batches & links mein bhi add ho gaye.", quote=True)
+    except Exception as e:
+        log.warning("could not add the batch to the clone: %s", e)
