@@ -1,4 +1,6 @@
 
+import secrets
+import string
 import time
 from typing import Optional
 
@@ -40,6 +42,7 @@ class SidDataBase:
         self.batches_data = self.database['batches']           # every batch made from the admin panel / /batch
         self.opens_data = self.database['link_opens']          # one doc per delivered link (free-limit + stats)
         self.clones_data = self.database['clones']             # clone bots made with /clone (main database only)
+        self.short_data = self.database['short_links']         # short batch codes -> real payload (main database only)
     
     
     #ABSTRACT FORCE SUB MANAGEMENT
@@ -561,8 +564,14 @@ class SidDataBase:
         return {(float(r['_id']['a']), int(r['_id']['s'])): r['n'] for r in rows}
 
     # ------------------------------------------------------------------ FREE PEEKS (daily limit) + LINK OPENS
-    async def log_open(self, user_id: int, free: bool):
-        await self.opens_data.insert_one({'uid': user_id, 'ts': time.time(), 'free': bool(free)})
+    async def log_open(self, user_id: int, free: bool, code: str = None):
+        await self.opens_data.insert_one({'uid': user_id, 'ts': time.time(), 'free': bool(free), 'code': code})
+
+    async def batch_opens(self, codes: list) -> list:
+        """Open records of the links with these codes (to count the views of one batch)."""
+        if not codes:
+            return []
+        return await self.opens_data.find({'code': {'$in': list(codes)}}).to_list(length=None)
 
     async def free_used_today(self, user_id: int) -> int:
         start, end = day_range(0)
@@ -571,6 +580,26 @@ class SidDataBase:
     async def get_free_limit(self) -> int:
         v = (await self.get_cfg()).get('free_limit')
         return 1 if v is None else int(v)                      # 0 = unlimited
+
+    # ------------------------------------------------------------------ SHORT LINKS
+    async def short_code(self, payload: str) -> str:
+        """t.me/bot?start=<10 letters/digits> instead of a long base64 payload. Same payload -> same code."""
+        d = await self.short_data.find_one({'payload': payload})
+        if d:
+            return d['_id']
+        alphabet = string.ascii_letters + string.digits
+        for _ in range(8):
+            code = ''.join(secrets.choice(alphabet) for _ in range(10))
+            try:
+                await self.short_data.insert_one({'_id': code, 'payload': payload, 'created': time.time()})
+                return code
+            except Exception:                                   # that code exists already -> try another
+                continue
+        raise RuntimeError("could not make a short code")
+
+    async def short_payload(self, code: str):
+        d = await self.short_data.find_one({'_id': code})
+        return d['payload'] if d else None
 
     # ------------------------------------------------------------------ CLONE BOTS
     async def add_clone(self, doc: dict):
@@ -599,6 +628,7 @@ class SidDataBase:
     # ------------------------------------------------------------------ BATCHES
     async def add_batch(self, doc: dict):
         doc['created'] = time.time()
+        await self.batches_data.delete_one({'_id': doc['_id']})       # the same link made again replaces its old record
         await self.batches_data.insert_one(doc)
 
     async def list_batches(self, limit: int = 10) -> list:
@@ -666,6 +696,7 @@ class SidDataBase:
         try:
             await self.opens_data.create_index([('uid', 1), ('ts', -1)])
             await self.opens_data.create_index('ts')
+            await self.opens_data.create_index('code')
             await self.payment_data.create_index([('status', 1), ('updated', -1)])
             await self.payment_data.create_index('user_id')
             await self.payment_data.create_index('created')
@@ -673,6 +704,7 @@ class SidDataBase:
             await self.user_data.create_index('joined')
             await self.premium_data.create_index('expiry')
             await self.batches_data.create_index('created')
+            await self.short_data.create_index('payload')
         except Exception:
             pass
 
