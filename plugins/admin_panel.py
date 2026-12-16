@@ -347,13 +347,50 @@ async def act_bv(client, query, arg):
     card = (f"📁 <b>Batch</b> <code>{esc(batch_name(b))}</code>\n"
             f"Type: {kind}\nItems: {b.get('files', 0)}\nCreated: {_fmt_dt(b.get('created'))}\n\n"
             f"👁 Unique viewers: <b>{v['unique']}</b>\n⏰ Viewers today: <b>{v['today']}</b>\n🔁 Total opens: <b>{v['opens']}</b>")
-    kb = Markup([[_b("Refresh", "bv", None, arg)], [_b("All batches", "bl")], _back()])
+    kb = Markup([[_b("Refresh", "bv", None, arg), _b("🗑 Delete", "bdel", "danger", arg)], [_b("All batches", "bl")], _back()])
     inline = "\n\n" + "\n".join(f"Part {i} - {l}" if len(links) > 1 else l for i, l in enumerate(links, 1))
     if len(card) + len(inline) < 3800:
         return await _edit(query, card + inline, kb)
     await _edit(query, card, kb)                                   # too many parts for one message: links follow
     for m in _link_messages(links, b.get("kind") == "premium"):
         await _send(client, query.message.chat.id, m)
+
+
+async def act_bdel(client, query, arg):
+    docs = await kingdb.batches_data.find({"_id": arg}).to_list(length=1)
+    if not docs:
+        return await query.answer("batch not found", show_alert=True)
+    b = docs[0]
+    await query.answer()
+    short = [c for c in part_codes(b) if len(c) <= 14]
+    kb = [[_b("Remove from list only", "bdely", None, arg)]]
+    if short:
+        kb.append([_b("Remove + kill the link", "bdelx", "danger", arg)])
+    kb.append([_b("‹ Cancel", "bv", None, arg)])
+    await _edit(query, f"🗑 <b>Delete batch</b> <code>{esc(batch_name(b))}</code>?\n\n"
+                       "• <b>Remove from list only</b>: it leaves Batches & links (and its views), the link keeps working.\n"
+                       + ("• <b>Remove + kill the link</b>: the link stops working for everyone, in this bot and in clone bots "
+                          "(the files stay in the DB channel).\n" if short else
+                          "• This is an old long link: it cannot be switched off, only removed from the list.\n"), Markup(kb))
+
+
+async def act_bdely(client, query, arg, kill=False):
+    docs = await kingdb.batches_data.find({"_id": arg}).to_list(length=1)
+    if not docs:
+        return await query.answer("already deleted", show_alert=True)
+    b = docs[0]
+    killed = 0
+    if kill:
+        import database.database as dbmod
+        killed = await dbmod.main_db.kill_short_codes([c for c in part_codes(b) if len(c) <= 14])
+    await kingdb.del_batch(arg)
+    await query.answer("deleted")
+    await _edit(query, f"✅ Batch <code>{esc(batch_name(b))}</code> deleted" + (f" and {killed} link(s) switched off." if kill else "."),
+                Markup([[_b("All batches", "bl")], _back()]))
+
+
+async def act_bdelx(client, query, arg):
+    await act_bdely(client, query, arg, kill=True)
 
 
 # ------------------------------------------------------------------ today / yesterday / stats
@@ -879,6 +916,7 @@ async def act_emoset(client, query, arg):
 ACTIONS = {
     "home": act_home, "nb": lambda c, q, a: act_batch(c, q, "normal"), "pb": lambda c, q, a: act_batch(c, q, "premium"),
     "done": act_done, "bcancel": act_bcancel, "bl": act_bl, "bv": act_bv,
+    "bdel": act_bdel, "bdely": act_bdely, "bdelx": act_bdelx,
     "day": act_day, "stats": act_stats,
     "packs": act_packs, "pft": act_pft, "prm": act_prm, "prmy": act_prmy, "pnew": act_pnew,
     "users": act_users, "ufind": act_ufind, "ugive": act_ugive, "urem": act_urem, "uban": act_uban,
