@@ -12,7 +12,9 @@ def part_codes(batch: dict) -> List[str]:
 
 
 def batch_name(batch: dict) -> str:
-    return (part_codes(batch) or [str(batch.get("_id"))])[0]
+    """The short link code; an old long (base64) link is shortened to its first 8 letters + …"""
+    n = (part_codes(batch) or [str(batch.get("_id"))])[0]
+    return n if len(n) <= 14 else n[:8] + "…"
 
 
 def views(opens: Iterable[dict], today_start: float) -> dict:
