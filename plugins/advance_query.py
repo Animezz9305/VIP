@@ -1,7 +1,8 @@
 import random
 from bot import Bot
 from plugins.FORMATS import *
-from config import OWNER_ID, PICS
+from config import PICS
+from core.owner import owner_id, is_owner, owner_only
 from pyrogram.enums import ChatAction
 from plugins.autoDelete import convert_time
 from database.database import kingdb
@@ -55,12 +56,12 @@ def buttonStatus(pc_data: str, hc_data: str, cb_data: str) -> list:
 #Verify user, if he/she is admin or owner before processing the query...
 async def authoUser(query, id, owner_only=False):
     if not owner_only:
-        if not any([id == OWNER_ID, await kingdb.admin_exist(id)]):
+        if not any([is_owner(id), await kingdb.admin_exist(id)]):
             await query.answer("❌ Yᴏᴜ ᴀʀᴇ ɴᴏᴛ Aᴅᴍɪɴ !", show_alert=True)
             return False
         return True
     else:
-        if id != OWNER_ID:
+        if not is_owner(id):
             await query.answer("❌ Yᴏᴜ ᴀʀᴇ ɴᴏᴛ Oᴡɴᴇʀ !", show_alert=True)
             return False
         return True
@@ -76,8 +77,8 @@ async def cb_handler(client: Bot, query: CallbackQuery):
             pass
             
     elif data == "about":
-        user = await client.get_users(OWNER_ID)
-        user_link = f"https://t.me/{user.username}" if user.username else f"tg://openmessage?user_id={OWNER_ID}" 
+        user = await client.get_users(owner_id())
+        user_link = f"https://t.me/{user.username}" if user.username else f"tg://openmessage?user_id={owner_id()}" 
         ownername = f"<a href={user_link}>{user.first_name}</a>" if user.first_name else f"<a href={user_link}>no name !</a>"
         await query.edit_message_media(
             InputMediaPhoto("https://envs.sh/JP6.jpg", 

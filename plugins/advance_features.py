@@ -5,13 +5,13 @@ from helper_func import is_admin, banUser
 from plugins.FORMATS import *
 from plugins.autoDelete import convert_time
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
-from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from pyrogram import Client, filters
 from database.database import kingdb 
 
 
 #Advance commands for adding force sub....
-@Bot.on_message(filters.command('add_fsub') & filters.private & filters.user(OWNER_ID))
+@Bot.on_message(filters.command('add_fsub') & filters.private & owner_only)
 async def add_forcesub(client:Client, message:Message):
     pro = await message.reply("<b><i>Pʀᴏᴄᴇssɪɴɢ....</i></b>", quote=True)
     check=0
@@ -69,7 +69,7 @@ async def add_forcesub(client:Client, message:Message):
         await pro.edit(f'<b>❌ Eʀʀᴏʀ ᴏᴄᴄᴜʀᴇᴅ ᴡʜɪʟᴇ Aᴅᴅɪɴɢ Fᴏʀᴄᴇ-Sᴜʙ Cʜᴀɴɴᴇʟs</b>\n\n{channel_list.strip()}\n\n<b><i>Pʟᴇᴀsᴇ ᴛʀʏ ᴀɢᴀɪɴ...</i></b>', reply_markup=reply_markup, disable_web_page_preview = True)
 
 
-@Bot.on_message(filters.command('del_fsub') & filters.private & filters.user(OWNER_ID))
+@Bot.on_message(filters.command('del_fsub') & filters.private & owner_only)
 async def delete_all_forcesub(client:Client, message:Message):
     pro = await message.reply("<b><i>Pʀᴏᴄᴇssɪɴɢ....</i></b>", quote=True)
     channels = await kingdb.get_all_channels()
@@ -133,7 +133,7 @@ async def get_forcesub(client:Client, message: Message):
 
 
 #Commands for adding Admins by Owner
-@Bot.on_message(filters.command('add_admins') & filters.private & filters.user(OWNER_ID))
+@Bot.on_message(filters.command('add_admins') & filters.private & owner_only)
 async def add_admins(client:Client, message:Message):        
     pro = await message.reply("<b><i>Pʀᴏᴄᴇssɪɴɢ....</i></b>", quote=True)
     check = 0
@@ -174,7 +174,7 @@ async def add_admins(client:Client, message:Message):
         await pro.edit(f'<b>❌ Eʀʀᴏʀ ᴏᴄᴄᴜʀᴇᴅ ᴡʜɪʟᴇ Aᴅᴅɪɴɢ Aᴅᴍɪɴs</b>\n\n{admin_list.strip()}\n\n<b><i>Pʟᴇᴀsᴇ ᴛʀʏ ᴀɢᴀɪɴ...</i></b>', reply_markup=reply_markup)
 
 
-@Bot.on_message(filters.command('del_admins') & filters.private & filters.user(OWNER_ID))
+@Bot.on_message(filters.command('del_admins') & filters.private & owner_only)
 async def delete_admins(client:Client, message:Message):        
     pro = await message.reply("<b><i>Pʀᴏᴄᴇssɪɴɢ....</i></b>", quote=True)
     admin_ids = await kingdb.get_all_admins()
@@ -215,7 +215,7 @@ async def delete_admins(client:Client, message:Message):
         await pro.edit("<b><blockquote>⁉️ Nᴏ Aᴅᴍɪɴ Lɪsᴛ ᴀᴠᴀɪʟᴀʙʟᴇ ᴛᴏ Dᴇʟᴇᴛᴇ</blockquote></b>", reply_markup=reply_markup)
 
 
-@Bot.on_message(filters.command('admin_list') & filters.private & filters.user(OWNER_ID))
+@Bot.on_message(filters.command('admin_list') & filters.private & owner_only)
 async def get_admin_list(client:Client, message: Message):        
     pro = await message.reply("<b><i>Pʀᴏᴄᴇssɪɴɢ....</i></b>", quote=True)
     admin_ids = await kingdb.get_all_admins()
@@ -246,7 +246,7 @@ async def add_banuser(client:Client, message:Message):
     pro = await message.reply("<b><i>Pʀᴏᴄᴇssɪɴɢ....</i></b>", quote=True)
     check, autho_users = 0, []
     banuser_ids = await kingdb.get_ban_users()
-    autho_users = await kingdb.get_all_admins(); autho_users.append(OWNER_ID)
+    autho_users = await kingdb.get_all_admins(); autho_users.append(owner_id())
     banusers = message.text.split()[1:]
 
     reply_markup = InlineKeyboardMarkup([[InlineKeyboardButton("Cʟᴏsᴇ ✖️", callback_data = "close")]])

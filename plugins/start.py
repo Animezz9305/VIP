@@ -9,7 +9,9 @@ from pyrogram import Client, filters
 from pyrogram.errors import FloodWait
 from plugins.FORMATS import START_MSG, FORCE_MSG
 from pyrogram.enums import ParseMode, ChatAction
-from config import CUSTOM_CAPTION, OWNER_ID, PICS
+from config import CUSTOM_CAPTION, PICS
+from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from plugins.autoDelete import auto_del_notification, delete_message
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton
 from core.tempinvite import build_fsub_buttons
@@ -109,7 +111,7 @@ async def start_command(client: Client, message: Message):
 
 async def _is_free_user(uid: int) -> bool:
     """Not premium, not an admin / the owner."""
-    if uid == OWNER_ID or await kingdb.admin_exist(uid):
+    if is_owner(uid) or await kingdb.admin_exist(uid):
         return False
     return not await kingdb.is_premium(uid)
 
@@ -124,7 +126,7 @@ async def free_limit_reached(uid: int) -> bool:
 
 async def count_open(uid: int, code: str = None):
     try:
-        if uid == OWNER_ID or await kingdb.admin_exist(uid):          # staff views are not counted (the drop header says so)
+        if is_owner(uid) or await kingdb.admin_exist(uid):          # staff views are not counted (the drop header says so)
             return
         await kingdb.log_open(uid, await _is_free_user(uid), code)
     except Exception as e:
@@ -238,7 +240,7 @@ async def deliver_files(client: Client, message: Message, base64_string: str):
         await count_open(id, base64_string)                               # feeds the daily free limit + the "Batch opens" stat
         try:                                               # 🔥 『 TUMHARA PRIVATE DROP 』 🥵 — N, before the files
             from core.vipview import drop_header
-            if id == OWNER_ID or await kingdb.admin_exist(id): role = "admin"
+            if is_owner(id) or await kingdb.admin_exist(id): role = "admin"
             elif await kingdb.is_premium(id): role = "vip"
             else: role = "free"
             limit = await kingdb.get_free_limit() if role == "free" else 0
@@ -333,7 +335,7 @@ async def not_joined(client: Client, message: Message):
 #......... RESTART COMMAND FOR RESTARTING BOT .......#
 #=====================================================================================##
 
-@Bot.on_message(filters.command('restart') & filters.private & filters.user(OWNER_ID))
+@Bot.on_message(filters.command('restart') & filters.private & filters.user(OWNER_ID) & filters.create(lambda _, c, __: not getattr(c, 'is_clone', False)))
 async def restart_bot(client: Client, message: Message):
     print("Restarting bot...")
     msg = await message.reply(text=f"<b><i><blockquote>⚠️ {client.name} ɢᴏɪɴɢ ᴛᴏ Rᴇsᴛᴀʀᴛ...</blockquote></i></b>")

@@ -28,7 +28,8 @@ from pyrogram.errors import MessageNotModified
 from pyrogram.types import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Markup
 
 from bot import Bot
-from config import OWNER_ID, PICS
+from config import PICS
+from core.owner import owner_id, is_owner, owner_only
 from core.premium import contact_url, make_upi_qr, plan_label
 from core.tempinvite import make_temp_link
 from core.ui import esc, fmt_secs, fmt_ts, left, parse_duration, sc, tpl
@@ -281,7 +282,7 @@ async def on_proof(client, message):
                   n=esc(u.first_name or ""), id=uid, c=esc((cat or {}).get("name", "?")), p=fmt_secs(pay["secs"]),
                   a=pay["amount"], pid=p["pid"])
     kb = Markup([[Btn(sc("✅ approve"), callback_data=f"ct|ok|{p['pid']}"), Btn(sc("❌ reject"), callback_data=f"ct|no|{p['pid']}")]])
-    staff = {OWNER_ID}
+    staff = {owner_id()}
     try:
         staff.update(await kingdb.get_all_admins() or [])
     except Exception:

@@ -21,7 +21,7 @@ from pyrogram.errors import MessageNotModified
 from pyrogram.types import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Markup
 
 from bot import Bot
-from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from database.database import kingdb
 from helper_func import banUser, is_admin
 from core.premium import contact_url, make_upi_qr, plan_label
@@ -49,7 +49,7 @@ CLOSE = _colored(sc("✖ close"), "danger", callback_data="close")    # red butt
 
 # ------------------------------------------------------------------ helpers
 async def _is_staff(uid: int) -> bool:
-    return uid == OWNER_ID or await kingdb.admin_exist(uid)
+    return is_owner(uid) or await kingdb.admin_exist(uid)
 
 
 async def _plans() -> list:
@@ -284,7 +284,7 @@ async def on_proof(client, message):
     caption = tpl("<b>💳 payment proof</b>\n<blockquote>from: {n} <code>{id}</code>\nplan: {p}\namount: ₹{a}\nid: <code>{pid}</code></blockquote>",
                   n=esc(u.first_name or ""), id=uid, p=fmt_secs(plan["secs"]), a=plan["price"], pid=pid)
     kb = Markup([[Btn(sc("✅ approve"), callback_data=f"pm|ok|{pid}"), Btn(sc("❌ reject"), callback_data=f"pm|no|{pid}")]])
-    staff = {OWNER_ID}
+    staff = {owner_id()}
     try:
         staff.update(await kingdb.get_all_admins() or [])
     except Exception:

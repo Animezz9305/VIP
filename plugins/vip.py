@@ -30,7 +30,7 @@ from pyrogram.errors import MessageNotModified
 from pyrogram.types import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Markup
 
 from bot import Bot
-from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from core.packs import display_order, find_pack, money, new_order_id, pack_text
 from core.premium import contact_url, make_upi_qr
 from core.ui import esc, fmt_ts, left, sc
@@ -51,7 +51,7 @@ SUCCESS_WORDS = {"success", "succeeded", "paid", "completed", "complete", "captu
 
 # ------------------------------------------------------------------ small helpers
 async def _staff_ids() -> set:
-    ids = {OWNER_ID}
+    ids = {owner_id()}
     try:
         ids.update(await kingdb.get_all_admins() or [])
     except Exception:

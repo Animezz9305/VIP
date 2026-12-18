@@ -34,6 +34,29 @@ ASK_TOKEN = ("🤖 <b>Clone bot</b>\n\n"
              "batch link ka content clone bhi bhejega.\n\n/cancel se rukne ke liye.")
 
 
+ASK_OWNER = ("👤 Is clone bot ka <b>owner</b> kaun hoga?\n\n"
+             "Owner ki <b>user id</b> (ya @username) bhejo. Wo clone ka panel, settings, admins sab sambhalega.\n"
+             "Main bot wala owner hi rakhna ho to <code>0</code> bhejo.\n\n"
+             "Owner ko clone bot par ek baar /start karna hoga.")
+
+
+async def _owner_from(client, text):
+    """-> (owner id, None) / (0, None) for the same owner / (0, 'why')"""
+    t = (text or "").strip()
+    if t in ("0", ""):
+        return 0, None
+    t = t.replace("https://t.me/", "").replace("http://t.me/", "").replace("t.me/", "").lstrip("@")
+    try:
+        u = await client.get_users(int(t) if t.lstrip("-").isdigit() else t)
+    except Exception:
+        u = None
+    if u and not getattr(u, "is_bot", False):
+        return u.id, None
+    if t.isdigit() and int(t) > 0:                           # a user id the bot has not met yet is still fine
+        return int(t), None
+    return 0, "Ye user nahi mila. Sahi user id ya @username bhejo."
+
+
 async def _ask(client, chat_id, text, timeout=120):
     try:
         m = await client.ask(chat_id, text, timeout=timeout)
@@ -62,13 +85,22 @@ async def clone_cmd(client, message):
         await m.delete()                                     # do not leave the token in the chat
     except Exception:
         pass
+    if not clones.parse_token(token):
+        return await client.send_message(chat, f"❌ {esc(clones.BAD_TOKEN)}")
+    o = await _ask(client, chat, ASK_OWNER)
+    if not o:
+        return
+    owner, bad = await _owner_from(client, o.text)
+    if bad:
+        return await client.send_message(chat, f"❌ {esc(bad)} /clone dobara bhejo.")
     wait = await client.send_message(chat, "⏳ Clone bana raha hoon...")
-    app, err = await clones.create(token, by=message.from_user.id)
+    app, err = await clones.create(token, by=message.from_user.id, owner=owner)
     if err:
         return await wait.edit_text(f"❌ {esc(err)}")
-    await wait.edit_text(f"✅ <b>@{esc(app.username)}</b> chalu ho gaya.")
+    who = f"owner: <code>{owner}</code>" if owner else "owner: main bot wala"
+    await wait.edit_text(f"✅ <b>@{esc(app.username)}</b> chalu ho gaya. ({who})")
     c = await _ask(client, chat, f"📞 @{esc(app.username)} ka <b>contact</b> bhejo (@username, t.me link ya user id).\n"
-                                 "Skip karna ho to <code>0</code> bhejo (owner hi contact rahega).", timeout=120)
+                                 "Skip karna ho to <code>0</code> bhejo (clone ka owner hi contact rahega).", timeout=120)
     note = ""
     if c and (c.text or "").strip() not in ("0", ""):
         url, bad = clean_contact(c.text)
@@ -77,9 +109,10 @@ async def clone_cmd(client, message):
         else:
             await clones.set_contact(app, url)
             note = f"\n📞 Contact set: {esc(url)}"
+    upi = "\n• Is clone ka <b>UPI id</b> owner khud Settings mein daalega (main wala copy nahi hua)." if owner else ""
     await client.send_message(
         chat, f"🎉 <b>@{esc(app.username)}</b> ready.{note}\n\n"
-              "• Clone bot kholo aur /start karo: wahan admin panel milega, bot menu aur description apne aap set hain.\n"
+              f"• {'Owner' if owner else 'Aap'} clone bot kholo aur /start karo: wahan admin panel milega, bot menu aur description apne aap set hain.{upi}\n"
               "• Main bot ke batch links ka username badalne ke liye /setusername "
               f"<code>{esc(app.username)}</code> phir /swap.\n"
               "• Clones dekhne ya band karne ke liye /clones.")
@@ -89,7 +122,8 @@ def _list_view(rows):
     if not rows:
         return "Abhi koi clone bot nahi hai. /clone se banao.", None
     text = "🤖 <b>Clone bots</b>\n" + "\n".join(
-        f"• @{esc(d.get('username') or '?')}" + (" ✅" if d['_id'] in clones.RUNNING else " ⚠️ band") for d in rows)
+        f"• @{esc(d.get('username') or '?')}" + (" ✅" if d['_id'] in clones.RUNNING else " ⚠️ band")
+        + (f" · owner <code>{d['owner']}</code>" if d.get('owner') else "") for d in rows)
     kb = [[Btn(f"🗑 @{d.get('username') or d['_id']} band karo", callback_data=f"cl|rm|{d['_id']}")] for d in rows]
     return text, Markup(kb)
 

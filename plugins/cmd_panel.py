@@ -4,7 +4,7 @@ from pyrogram.errors import MessageNotModified
 from pyrogram.types import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Markup
 
 from bot import Bot
-from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from core import cmdpanel as cp
 from core.ui import sc
 from database.database import kingdb
@@ -14,7 +14,7 @@ CLOSE = Btn("✖ " + sc("close"), callback_data="close")
 
 
 async def _level(uid: int) -> int:
-    if uid == OWNER_ID:
+    if is_owner(uid):
         return 2
     try:
         return 1 if await kingdb.admin_exist(uid) else 0

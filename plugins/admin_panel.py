@@ -26,7 +26,7 @@ from pyrogram.errors import FloodWait, InputUserDeactivated, MessageNotModified,
 from pyrogram.types import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Markup
 
 from bot import Bot
-from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from core.emoji import SLOTS
 from core.fancy import bold_sans, bold_serif
 from core.exports import to_csv, ts as csv_ts
@@ -121,7 +121,7 @@ async def panel_view(client, uid: int):
             f"⏳ Auto-delete: <b>{f'{max(timer // 60, 1)} min' if ad else 'OFF'}</b>")
     text = f"<b>『 {sc('admin panel')} 』</b> 😈\n<blockquote>{body}</blockquote>"
     rows = [[_b("New batch", "nb", "success"), _b("Premium batch", "pb", "success")]]
-    if uid == OWNER_ID:
+    if is_owner(uid):
         rows += [[_b("Today", "day", "primary", "today"), _b("Yesterday", "day", "primary", "yday"), _b("Stats", "stats", "primary")],
                  [_b("Batches & links", "bl"), _b("VIP packs", "packs")],
                  [_b("Users", "users"), _b("Broadcast", "bc")],
@@ -563,7 +563,7 @@ async def act_ufind(client, query, arg=""):
 
 
 def _protected(uid: int) -> bool:
-    return uid == OWNER_ID
+    return is_owner(uid)
 
 
 async def act_ugive(client, query, arg):
@@ -942,7 +942,7 @@ async def panel_cb(client, query):
     fn = ACTIONS.get(action)
     if fn is None:
         await query.answer()
-    elif uid != OWNER_ID and action not in ADMIN_OK:
+    elif not is_owner(uid) and action not in ADMIN_OK:
         await query.answer("owner only", show_alert=True)
     else:
         try:

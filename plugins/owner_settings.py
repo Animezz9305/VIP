@@ -17,7 +17,7 @@ from pyrogram.errors import MessageNotModified
 from pyrogram.types import InlineKeyboardButton as Btn, InlineKeyboardMarkup as Markup
 
 from bot import Bot
-from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from helper_func import is_admin
 from database.database import kingdb
 from core import multishort as ms, protect
@@ -56,7 +56,7 @@ SCREEN_OF = {"dom": "sh", "api": "sh", "purl": "sh", "pkey": "sh", "time": "sh",
 # ------------------------------------------------------------------ helpers
 async def _owner(uid: int) -> bool:
     """Owner or any admin (name kept so the call sites stay the same)."""
-    return uid == OWNER_ID or await kingdb.admin_exist(uid)
+    return is_owner(uid) or await kingdb.admin_exist(uid)
 
 
 def _mask_key(key) -> str:

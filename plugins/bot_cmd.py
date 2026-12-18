@@ -2,7 +2,8 @@ import os
 import asyncio
 from asyncio import Lock
 from bot import Bot
-from config import OWNER_ID, SUPPORT_GROUP
+from config import SUPPORT_GROUP
+from core.owner import owner_id, is_owner, owner_only
 import time
 from datetime import datetime 
 from pyrogram import Client, filters
