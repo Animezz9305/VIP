@@ -57,9 +57,14 @@ async def _owner_from(client, text):
     return 0, "Ye user nahi mila. Sahi user id ya @username bhejo."
 
 
-async def _ask(client, chat_id, text, timeout=120):
+async def _ask(client, chat_id, text, timeout=120, after=0):
+    """Ask and wait for the answer.  `after` = id of the message answered just before: pyromod hands one update to
+    several handler groups, so the PREVIOUS answer can still reach the new listener a few ms later - such a stale
+    message (id <= after) is ignored and we keep listening."""
     try:
         m = await client.ask(chat_id, text, timeout=timeout)
+        while after and m.id <= after:
+            m = await client.listen(chat_id, None, timeout)
     except asyncio.TimeoutError:
         await client.send_message(chat_id, "⏱ Time khatam. /clone dobara bhejo.")
         return None
@@ -87,7 +92,7 @@ async def clone_cmd(client, message):
         pass
     if not clones.parse_token(token):
         return await client.send_message(chat, f"❌ {esc(clones.BAD_TOKEN)}")
-    o = await _ask(client, chat, ASK_OWNER)
+    o = await _ask(client, chat, ASK_OWNER, after=m.id)
     if not o:
         return
     owner, bad = await _owner_from(client, o.text)
@@ -100,7 +105,7 @@ async def clone_cmd(client, message):
     who = f"owner: <code>{owner}</code>" if owner else "owner: main bot wala"
     await wait.edit_text(f"✅ <b>@{esc(app.username)}</b> chalu ho gaya. ({who})")
     c = await _ask(client, chat, f"📞 @{esc(app.username)} ka <b>contact</b> bhejo (@username, t.me link ya user id).\n"
-                                 "Skip karna ho to <code>0</code> bhejo (clone ka owner hi contact rahega).", timeout=120)
+                                 "Skip karna ho to <code>0</code> bhejo (clone ka owner hi contact rahega).", timeout=120, after=o.id)
     note = ""
     if c and (c.text or "").strip() not in ("0", ""):
         url, bad = clean_contact(c.text)
