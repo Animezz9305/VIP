@@ -5,7 +5,7 @@ import re
 import asyncio
 from pyrogram import filters
 from pyrogram.enums import ChatMemberStatus
-from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from pyrogram.errors.exceptions.bad_request_400 import UserNotParticipant
 from pyrogram.errors import FloodWait
 from database.database import kingdb 
@@ -28,7 +28,7 @@ async def check_banUser(filter, client, update):
 async def check_admin(filter, client, update):
     try:
         user_id = update.from_user.id       
-        return any([user_id == OWNER_ID, await kingdb.admin_exist(user_id)])
+        return any([is_owner(user_id), await kingdb.admin_exist(user_id)])
     except Exception as e:
         print(f"! Exception in check_admin: {e}")
         return False
@@ -43,7 +43,7 @@ async def is_subscribed(filter, client, update):
 
     user_id = update.from_user.id
 
-    if any([user_id == OWNER_ID, await kingdb.admin_exist(user_id)]):
+    if any([is_owner(user_id), await kingdb.admin_exist(user_id)]):
         return True
 
     # Handle the case for a single channel directly (no need for gather)
@@ -230,7 +230,7 @@ def get_readable_time(seconds: int) -> str:
 
     user_id = update.from_user.id
 
-    if any([user_id == OWNER_ID, await kingdb.admin_exist(user_id)]):
+    if any([is_owner(user_id), await kingdb.admin_exist(user_id)]):
         return True
         
     member_status = ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.MEMBER
@@ -270,7 +270,7 @@ def get_readable_time(seconds: int) -> str:
 
     user_id = update.from_user.id
 
-    if any([user_id == OWNER_ID, await kingdb.admin_exist(user_id)]):
+    if any([is_owner(user_id), await kingdb.admin_exist(user_id)]):
         return True
 
     for ids in Channel_ids:
