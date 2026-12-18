@@ -9,7 +9,7 @@ Admins added / removed later (/add_admins, /del_admins) get / lose their menu at
 import asyncio
 import logging
 
-from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from core.dbrouter import CUR_CLIENT
 
 log = logging.getLogger(__name__)
@@ -69,7 +69,7 @@ async def ensure_staff_menu(client, user_id: int):
     key = (id(client), user_id)
     if key in _staff_done:
         return
-    rows = OWNER_COMMANDS if user_id == OWNER_ID else ADMIN_COMMANDS
+    rows = OWNER_COMMANDS if is_owner(user_id) else ADMIN_COMMANDS
     if await _set_for(client, user_id, rows):
         _staff_done.add(key)
 
@@ -86,7 +86,7 @@ async def description_text(client, cfg: dict) -> str:
     handle = support_handle(contact_url(cfg)).replace("&amp;", "&")
     if not handle:
         try:
-            u = (await client.get_users(OWNER_ID)).username
+            u = (await client.get_users(owner_id())).username
             handle = f"@{u}" if u else ""
         except Exception:
             handle = ""
@@ -125,9 +125,9 @@ async def set_menus(client):
     from pyrogram.types import BotCommandScopeAllPrivateChats
     try:
         await client.set_bot_commands(_cmds(USER_COMMANDS), scope=BotCommandScopeAllPrivateChats())
-        await _set_for(client, OWNER_ID, OWNER_COMMANDS)
+        await _set_for(client, owner_id(), OWNER_COMMANDS)
         for aid in await kingdb.get_all_admins():
-            if aid != OWNER_ID:
+            if not is_owner(aid):
                 await _set_for(client, aid, ADMIN_COMMANDS)
     except Exception as e:
         log.warning("could not set the command menu: %s", e)
@@ -136,7 +136,7 @@ async def set_menus(client):
 async def refresh_admin(admin_id: int, is_admin: bool):
     """One admin was added (is_admin=True) or removed: give / take away the admin menu."""
     CLIENT = CUR_CLIENT.get()
-    if CLIENT is None or admin_id == OWNER_ID:
+    if CLIENT is None or is_owner(admin_id):
         return
     if is_admin:
         await _set_for(CLIENT, admin_id, ADMIN_COMMANDS)

@@ -4,7 +4,7 @@ import re
 from typing import List, Optional, Tuple
 from urllib.parse import quote
 
-from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from core.ui import fmt_secs, parse_duration
 
 MAX_PLANS = 6
@@ -46,7 +46,7 @@ def clean_contact(text: str) -> Tuple[Optional[str], Optional[str]]:
 
 def contact_url(cfg: dict) -> str:
     """The Contact button target: the owner's choice, else the bot owner."""
-    return (cfg or {}).get("contact") or f"tg://user?id={OWNER_ID}"
+    return (cfg or {}).get("contact") or f"tg://user?id={owner_id()}"
 
 
 def plan_label(p: dict) -> str:

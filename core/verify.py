@@ -5,7 +5,7 @@ import string
 import time
 from typing import Optional, Tuple
 
-from config import OWNER_ID
+from core.owner import owner_id, is_owner, owner_only
 from database.database import kingdb
 from core import multishort as ms
 from core.ui import esc
@@ -23,7 +23,7 @@ async def needs_verification(uid: int) -> bool:
     cfg = await kingdb.get_cfg()
     if not (cfg.get("shortener_on") or cfg.get("protect_on")) or not ms.usable(cfg.get("shorteners")):
         return False
-    if uid == OWNER_ID or await kingdb.admin_exist(uid) or await kingdb.is_premium(uid):
+    if is_owner(uid) or await kingdb.admin_exist(uid) or await kingdb.is_premium(uid):
         return False
     st = await kingdb.get_verify_status(uid)
     window = await kingdb.get_verify_time()
@@ -34,7 +34,7 @@ async def needs_verification(uid: int) -> bool:
 
 async def can_open_premium_link(uid: int) -> bool:
     """Premium links (/pgenlink) open only for premium users, admins and the owner."""
-    return uid == OWNER_ID or await kingdb.admin_exist(uid) or await kingdb.is_premium(uid)
+    return is_owner(uid) or await kingdb.admin_exist(uid) or await kingdb.is_premium(uid)
 
 
 async def create_link(bot_username: str, uid: int, pending_payload: str) -> Tuple[Optional[str], str]:
@@ -65,7 +65,7 @@ async def alert_owner(client):
         why = protect.last_error[0] if (await kingdb.get_cfg()).get("protect_on") and protect.last_error[0] else ""
         reason = f"\n<blockquote>protect api: {esc(why)}</blockquote>" if why else ""
         await client.send_message(
-            OWNER_ID, "<b>⚠️ every shortener failed.</b>\n<blockquote>users are getting files without "
+            owner_id(), "<b>⚠️ every shortener failed.</b>\n<blockquote>users are getting files without "
                       "verification until one works. check /settings → shortener settings.</blockquote>" + reason)
     except Exception:
         pass

@@ -14,11 +14,14 @@ from typing import Dict, Optional, Tuple
 
 from config import DB_NAME, DB_URI, OWNER_ID
 from core.dbrouter import CUR_DB
+from core.owner import CUR_OWNER
 
 log = logging.getLogger(__name__)
 RUNNING: Dict[int, object] = {}                 # bot id -> started Bot
 _TOKEN = re.compile(r"^(\d{6,12}):([A-Za-z0-9_-]{30,})$")
 _lock = asyncio.Lock()
+BAD_TOKEN = "Ye token jaisa nahi lag raha. BotFather ka poora token bhejo (123456:ABC...)."
+SKIP_CFG = ('contact', 'catalog_chat', 'swap_username', 'webhook_secret')
 
 
 def parse_token(text: str) -> Optional[Tuple[int, str]]:
@@ -30,12 +33,14 @@ def db_name_for(bot_id: int) -> str:
     return f"{DB_NAME}_clone_{bot_id}"
 
 
-async def _boot(token: str, bot_id: int, db):
-    """Runs as its own task: the bot (and every task it creates) belongs to `db`."""
+async def _boot(token: str, bot_id: int, db, owner: int = 0):
+    """Runs as its own task: the bot (and every task it creates) belongs to `db` and to its `owner`."""
     from bot import Bot
     CUR_DB.set(db)
+    CUR_OWNER.set(owner or None)                    # 0 / None = same owner as the main bot
     app = Bot(token=token, name=f"clone{bot_id}", is_clone=True)
     app.clone_db = db
+    app.clone_owner = owner or OWNER_ID
     try:
         await app.start()
     except BaseException:
@@ -56,12 +61,12 @@ def _why(e: Exception) -> str:
     return f"Clone start nahi hua: {n}: {e}"
 
 
-async def create(token: str, by: int = OWNER_ID):
+async def create(token: str, by: int = OWNER_ID, owner: int = 0):
     """-> (app, None) on success, (None, "message for the owner") on failure."""
     from database.database import SidDataBase, main_db
     parsed = parse_token(token)
     if not parsed:
-        return None, "Ye token jaisa nahi lag raha. BotFather ka poora token bhejo (123456:ABC...)."
+        return None, BAD_TOKEN
     bot_id, token = parsed
     async with _lock:
         import config
@@ -71,16 +76,20 @@ async def create(token: str, by: int = OWNER_ID):
             return None, "Ye clone pehle se chal raha hai."
         db = SidDataBase(DB_URI, db_name_for(bot_id))
         fresh = not await db.cfg_data.find_one({'_id': 'main'})
+        owner = int(owner or 0)
+        if owner == OWNER_ID:
+            owner = 0
         try:
-            if fresh:
-                await main_db.copy_settings_to(db)            # same features / plans / timers as the main bot
-            app = await asyncio.create_task(_boot(token, bot_id, db))
+            if fresh:                                         # same features / plans / timers as the main bot
+                # another person's clone must not collect payments on the main owner's UPI id: they set their own
+                await main_db.copy_settings_to(db, skip_cfg=SKIP_CFG + (('upi_id',) if owner else ()))
+            app = await asyncio.create_task(_boot(token, bot_id, db, owner))
         except Exception as e:
             log.warning("clone %s failed: %r", bot_id, e)
             return None, _why(e)
         RUNNING[bot_id] = app
         await main_db.add_clone({'_id': bot_id, 'token': token, 'username': app.username, 'db_name': db_name_for(bot_id),
-                                 'created': time.time(), 'by': by})
+                                 'created': time.time(), 'by': by, 'owner': owner})
         return app, None
 
 
@@ -93,7 +102,7 @@ async def start_all(main):
             continue
         try:
             db = SidDataBase(DB_URI, d['db_name'])
-            RUNNING[d['_id']] = await asyncio.create_task(_boot(d['token'], d['_id'], db))
+            RUNNING[d['_id']] = await asyncio.create_task(_boot(d['token'], d['_id'], db, int(d.get('owner') or 0)))
             log.info("clone @%s started", d.get('username'))
         except Exception as e:
             log.warning("clone %s did not start: %r", d.get('username'), e)
