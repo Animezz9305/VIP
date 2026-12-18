@@ -322,7 +322,8 @@ async def check_order(client, query, oid: str):
     pm._waiting[query.from_user.id] = {"oid": oid, "plan": {"secs": pay["secs"], "price": pay["amount"]},
                                        "idx": 0, "expires": time.time() + PROOF_TTL}
     await query.answer()
-    await client.send_message(query.from_user.id, sc("📸 ab payment ka screenshot bhejo (ek photo ya file). rokne ke liye /cancel."))
+    await client.send_message(query.from_user.id, f"<b>{sc('📸 ab payment ka screenshot bhejo')}</b>\n"
+                              f"<blockquote>{sc('ek photo (ya file). rokne ke liye')} /cancel {sc('dabao.')}</blockquote>")
 
 
 async def cancel_order(client, query, oid: str):
