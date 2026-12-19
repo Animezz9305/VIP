@@ -857,17 +857,32 @@ async def act_swh(client, query, arg=""):
 
 
 # --- premium emojis
+def _is_clone() -> bool:
+    from core.dbrouter import CUR_DB
+    return CUR_DB.get() is not None
+
+
 async def _emo_screen():
     cfg = await kingdb.get_cfg()
     on, got = bool(cfg.get("emo_on")), cfg.get("emo") or {}
-    text = (f"✨ <b>Premium emojis</b> — <b>{'ON' if on else 'OFF'}</b>\n"
+    note = ""
+    if _is_clone():
+        note = ("🔗 <i>Abhi ye clone apne emojis use kar raha hai.</i>\n" if cfg.get("emo_own") else
+                "🔗 <i>Ye emojis main bot se aa rahe hain (main mein badlo to yahan bhi badlenge). "
+                "Yahan kuch badloge to is clone ke apne ho jayenge.</i>\n")
+    text = (f"✨ <b>Premium emojis</b> — <b>{'ON' if on else 'OFF'}</b>\n{note}"
             "Tap a slot, then send ONE premium emoji for it. Telegram shows animated emojis in bot messages only when the "
             "bot is allowed to use them; otherwise the normal emoji is shown.\n\n"
             + "\n".join(f"{SLOTS[s]} {s}: {'✅ set' if got.get(s) else '— default'}" for s in SLOTS))
     btns = [_b(f"{SLOTS[s]} {s}", "emoset", None, s) for s in SLOTS]
     rows = [[_b("Turn OFF" if on else "Turn ON", "emot", "danger" if on else "success")]]
     rows += [btns[i:i + 2] for i in range(0, len(btns), 2)]
-    rows.append([_b("Reset all", "emor"), _b("‹ Settings", "set")])
+    if _is_clone():
+        if cfg.get("emo_own"):
+            rows.append([_b("🔗 Main bot jaisa karo", "emor")])
+        rows.append([_b("‹ Settings", "set")])
+    else:
+        rows.append([_b("Reset all", "emor"), _b("‹ Settings", "set")])
     return text, Markup(rows)
 
 
@@ -879,15 +894,20 @@ async def act_emo(client, query, arg=""):
 
 async def act_emot(client, query, arg=""):
     cfg = await kingdb.get_cfg()
-    await kingdb.set_cfg(emo_on=not cfg.get("emo_on"))
+    extra = {"emo": dict(cfg.get("emo") or {}), "emo_own": True} if _is_clone() else {}      # a clone keeps its own from now on
+    await kingdb.set_cfg(emo_on=not cfg.get("emo_on"), **extra)
     await query.answer()
     text, kb = await _emo_screen()
     await _edit(query, text, kb)
 
 
 async def act_emor(client, query, arg=""):
-    await kingdb.set_cfg(emo={}, emo_on=False)
-    await query.answer("reset")
+    if _is_clone():                                                     # clone: back to the main bot's emojis
+        await kingdb.set_cfg(emo={}, emo_on=False, emo_own=False)
+        await query.answer("main bot jaisa kar diya")
+    else:
+        await kingdb.set_cfg(emo={}, emo_on=False)
+        await query.answer("reset")
     text, kb = await _emo_screen()
     await _edit(query, text, kb)
 
@@ -910,7 +930,7 @@ async def act_emoset(client, query, arg):
             cfg = await kingdb.get_cfg()
             emo = dict(cfg.get("emo") or {})
             emo[arg] = cid
-            await kingdb.set_cfg(emo=emo, emo_on=True)
+            await kingdb.set_cfg(emo=emo, emo_on=True, **({"emo_own": True} if _is_clone() else {}))
             await r.reply_text(f"✅ {arg} saved (premium emojis turned ON).")
     text, kb = await _emo_screen()
     await _send(client, uid, text, kb)
