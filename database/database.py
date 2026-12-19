@@ -373,7 +373,17 @@ class SidDataBase:
 
     # ------------------------------------------------------------------ SHORTENER / PLAN SETTINGS
     async def get_cfg(self) -> dict:
-        return await self.cfg_data.find_one({'_id': 'main'}) or {}
+        cfg = await self.cfg_data.find_one({'_id': 'main'}) or {}
+        main = globals().get('main_db')
+        if main is not None and main is not self and not cfg.get('emo_own'):   # a clone follows the MAIN bot's premium emojis unless it set its own
+            try:
+                m = await main.cfg_data.find_one({'_id': 'main'}) or {}
+                cfg = dict(cfg)
+                cfg['emo_on'] = bool(m.get('emo_on'))
+                cfg['emo'] = dict(m.get('emo') or {})
+            except Exception:
+                pass
+        return cfg
 
     async def set_cfg(self, **fields):
         await self.cfg_data.update_one({'_id': 'main'}, {'$set': fields}, upsert=True)
